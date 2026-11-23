@@ -1,0 +1,191 @@
+# 🗺️ PLAN – Letenky Deals
+
+Plán stavby krok za krokem. Rozhodnutí z plánování 23. 11. 2026.
+Postup: malé kroky, každý krok = funguje + commit do gitu. U každého kroku víš, co se naučíš.
+
+---
+
+## Rozhodnutí
+
+### Co appka dělá
+- Lovec dealů **kamkoliv**. Cíl ani datum nezadávám.
+- Hlásí jen **velké slevy**, nejvíc last-minute, ale i dál dopředu, když je akce skvělá.
+- Všechny ceny v **CZK**.
+
+### Zdroje dat
+| Zdroj | Letiště | Okno odletu | Jak často | Limit |
+|---|---|---|---|---|
+| **SerpApi – Google Flights Deals** (všechny aerolinky, Google rovnou dává obvyklou cenu + slevu) | PRG, BTS, KTW, VIE, WRO, BER | 0–7 dní, jednosměrky | 1× denně ráno | 6 letišť ≈ 180/měsíc |
+| **SerpApi – zpáteční dealy** (Google vybere termín návratu) | jen PRG | – | 1× denně | ≈ 30/měsíc |
+| **SerpApi – Calendar** (záloha na cestu zpět) | top deal bez zpáteční varianty | – | max 1× denně | ≈ 30/měsíc |
+| **fast-flights** (neoficiální Google, zdarma) | cesty zpět | 1–14 dní po příletu | **každé 3 h**, jen u nových dealů | bez limitu, může se rozbít |
+| **Ryanair** (`ryanair-py`, bez klíče) | všechna výše + MUC, BRQ, OSR, PED, NUE | 0–60 dní + cesty zpět | **každé 3 h: 8, 11, 14, 17, 20, 23, 2 h** | bez limitu (slušně, s pauzami) |
+| **Wizz Air** (`Flywizz`, zdarma) | BTS, KTW, WRO, PRG… | cesty zpět (později i dealy) | **každé 3 h**, s Ryanairem | bez limitu, citlivý na rychlost |
+
+**Rozpočet SerpApi:** 180 + 30 + 30 = **~240 / 250**. Počítadlo v DB, tvrdý stop na 245.
+
+### Pravidla dealu
+| Odlet | Upozornit od slevy |
+|---|---|
+| do 3 dnů | 50 %+ |
+| do 7 dnů | 60 %+ |
+| 8–60 dní | 70 %+ nebo pod absolutní limit (např. 500 Kč) |
+- Sleva: u SerpApi bere `discount_percentage` od Googlu. U Ryanairu vlastní výpočet proti obvyklé ceně trasy (medián z historie).
+- Všechny prahy v `config.yaml`.
+
+### Duplikáty
+- **Mezi zdroji:** duplikát = stejné `odkud + kam + den odletu + aerolinka` **a cena je skoro stejná**.
+  - „Skoro stejná“ = rozdíl je **max 5 % A zároveň max 200 Kč** (obojí v config.yaml: `price_tolerance_pct`, `price_tolerance_czk`).
+  - Tolerance = `min(5 % z levnější ceny, 200 Kč)`. U levných letenek rozhodují procenta, u drahých částka.
+  - V toleranci → 1 deal, nechá se **levnější** cena. Když jeden zdroj zná čas odletu, doplní se.
+  - Mimo toleranci → **2 různé lety** (např. ranní a večerní let stejný den).
+- Dva lety stejný den v jiný čas (oba se známým časem) = 2 různé lety.
+- **Mezi běhy:** deal je v DB jen jednou → aktualizuje se `last_seen` a cena.
+- E-mail o dealu **jen jednou**. Znovu jen když **zlevní**.
+- Deal, který v dalším běhu chybí → na webu „už neplatí“.
+
+### Řazení dealů
+- **Výchozí řazení = skóre** (nahoře nejlepší). Skóre skládá:
+  - sleva v % ⭐⭐⭐
+  - ušetřené Kč (obvyklá − aktuální) ⭐⭐
+  - blízkost odletu (čím dřív, tím víc) ⭐⭐
+  - odletové letiště: k ceně se připočte cena cesty **z Prahy** ⭐⭐
+  - přímý let ⭐
+  - nový deal (objevil se dnes) ⭐
+- Cena cesty na letiště (config.yaml, `transfer_cost_czk`, výchozí odhad): PRG 0, BRQ/PED ~300, ostatní (VIE, BTS, OSR, KTW, WRO, NUE, BER, MUC) ~500–800 Kč.
+- Váhy skóre v config.yaml.
+- **Na webu:** řazení kliknutím na sloupec (skóre, sleva %, cena, ušetřeno, datum odletu, **destinace**, **země**).
+- Přepínač **„seskupit podle destinace“**: 1 řádek = 1 destinace s nejlepším dealem, rozbalením ostatní termíny / letiště.
+- Filtry: odletové letiště, max cena, min sleva, jen přímé, jen do X dnů, země/destinace.
+
+### Cesta zpět a délka pobytu
+- Ke každému dealu se dohledají lety zpět z destinace na **kterékoliv z našich letišť**, s odletem **1–14 dní** po příletu.
+- Pořadí zdrojů pro cestu zpět: **Ryanair → Wizz Air → fast-flights** (vše zdarma) → SerpApi Calendar jen pro top deal dne bez zpáteční varianty.
+- Ke každému dealu se uloží **víc variant zpět** (různé dny, letiště, aerolinky); na webu rozbalitelné.
+- 1 dotaz SerpApi = 1 trasa zpět (ceny na víc dní), proto jen záloha.
+- Navíc „hotové zpáteční dealy“ z PRG (SerpApi bez `type=2`, 1 dotaz/den) jako samostatná sekce na webu.
+- Uloží se nejlevnější zpáteční let pro každou délku pobytu (1, 2, … 14 dní).
+- **Výchozí délka pobytu podle cenové kategorie letu tam** (config.yaml `stay_by_price`):
+  | Cena letu tam | Výchozí pobyt |
+  |---|---|
+  | velmi levné, do 1 000 Kč | 1–3 dny |
+  | střední, 1 000–3 000 Kč | 5–8 dní (kolem týdne) |
+  | dražší, nad 3 000 Kč | 7–14 dní |
+- Na webu **posuvník „délka pobytu“**: když ho nastavíš, přebije výchozí kategorie (pro všechny dealy). Tlačítko „podle ceny“ vrátí výchozí chování.
+- U každého dealu se ukáže nejlevnější návrat v příslušném rozmezí:
+  `PRG → Málaga 28. 11. · 690 Kč | zpět 2. 12. do BRQ · 540 Kč | 4 dny | celkem ~1 530 Kč (vč. cesty z/na letiště)`
+- Filtr a řazení i podle **celkové ceny** (tam + zpět + cesta na letiště).
+- Když nic nenajde žádný zdroj → jen odkaz do Google Flights („zpět: ověř v odkazu“).
+- Časy odletu/příletu ukazovat, kde je známe (Ryanair); u Google dealů jen datum + odkaz.
+
+### 🔥 Hity (nejlepší kombinace tam + zpět)
+- Samostatná sekce **nahoře na webu** a **na začátku e-mailu**.
+- Hit = konkrétní výlet **tam + zpět s přesnými daty**, kde:
+  - délka pobytu sedí do kategorie podle ceny (viz tabulka výše), a
+  - **celková cena** (tam + zpět + cesta na letiště) je **výrazně pod obvyklou** cenou výletu do té destinace na podobný počet dní (výchozí **−70 %+**, config `hit_min_discount`).
+- Obvyklá cena výletu = **primárně naše historie** (medián celkových cen kombinací do destinace, podobná délka ±1 den). Google `average_price` jen jako záložní/doplňkový údaj. Test 23. 11.: všech 30 Google zpátečních dealů z PRG mělo podle Googlu −50 %+ (23× −60 %+) → Googlu nevěřit naslepo.
+- Ukázka: `🔥 Málaga · 28. 11.–1. 12. (3 dny) · celkem 1 230 Kč · obvykle ~4 100 Kč · −70 %`
+- **Max 10 hitů** (config `max_hits`), řazeno podle slevy a ušetřených Kč.
+- Po 2–3 týdnech sběru dat zkontrolovat počty a doladit `hit_min_discount`.
+- Na začátku (než je historie) jen z Google zpátečních dealů a z absolutních limitů.
+
+### Vzdálenost destinace
+- Délka letu z Googlu (`flight_duration`) + vzdálenost v km ze souřadnic letišť (OurAirports, public domain).
+- Na webu řazení/seskupení podle vzdálenosti (blízko ↔ daleko) a podle ceny destinace (levné ↔ drahé).
+
+### Další funkce (schváleno 23. 11.)
+- **⭐ Oblíbené destinace** (config `favorites`): u nich nižší hranice slevy (o 15 procentních bodů), na webu i v e-mailu označené ⭐.
+- **🚨 Extrémní slevy 90 %+**: zvýraznit nahoře, v e-mailu jako první („kup rychle, může to být chybová cena“).
+- **🗓️ Víkendové výlety**: filtr na webu. Odlet čt/pá/so, návrat ne/po (víkend ± 1 den). Počítat i české státní svátky (prodloužené víkendy).
+- **📈 Grafy**: vývoj ceny trasy v čase (z `price_history`) u každého dealu na webu.
+- **SerpApi došel limit** → poslat 1 e-mail („SerpApi vyčerpáno, jedu jen na zdarma zdrojích do <datum obnovy>“). **Zbytek appky běží dál** bez SerpApi (Ryanair, Wizz, fast-flights, web, e-maily). Každý zdroj izolovaný: pád jednoho nesmí shodit ostatní.
+
+### Kde to běží (vše zdarma)
+- **GitHub Actions**: spouští skripty podle rozvrhu (SerpApi 1× denně ráno, zdarma zdroje každé 3 h v 8, 11, 14, 17, 20, 23 a 2 h = 7× denně).
+  - ⚠️ Cron v GitHubu je v **UTC** → Praha v zimě UTC+1, v létě UTC+2. Převést (nebo hlídat čas ve skriptu).
+  - ⚠️ Minuty: 2 000 min/měsíc **pro celý účet** (všechna soukromá repa dohromady). Veřejná repa = zdarma bez limitu. Odhad: 7 běhů × ~4 min × 30 ≈ 840 min (+ SerpApi a e-mail ≈ 100). Při veřejném repu bez limitu.
+  - Mezi dotazy na aerolinky pauzy 1–3 s, ať nás nezablokují.
+- **Databáze**: SQLite soubor v repozitáři (Action ho po běhu commitne).
+- **Web**: Streamlit Community Cloud, napojený na GitHub repo. Tabulka dealů, filtry, **odkazy na konkrétní letenky**.
+- **E-mail**: Gmail s „heslem aplikace“, **1 souhrn denně ráno**.
+- Tajné klíče (SerpApi, Gmail) v **GitHub Secrets** / lokálně v `.env`.
+
+```
+GitHub Actions ──► SerpApi (1×/den) + Ryanair/Wizz/fast-flights (každé 3 h, 8–2 h)
+       │
+       ├─► SQLite (data/deals.db v repu)
+       ├─► e-mail se souhrnem (1×/den)
+       ▼
+Streamlit web ──► čte DB ──► tabulka dealů + odkazy
+```
+
+### Odkazy na letenky (povinné u KAŽDÉHO dealu)
+- Ryanair / Wizz: odkaz **přímo na rezervaci** na webu aerolinky (předvyplněné odkud, kam, datum).
+- SerpApi / fast-flights: `flight_link` → Google Flights na ten let a datum → odtud proklik ke koupi.
+- Hit (tam + zpět): **2 odkazy** (tam a zpět zvlášť, jsou to 2 samostatné letenky) + odkaz na Google Flights se zpáteční kombinací.
+- Když zdroj odkaz nevrátí → **záložní odkaz** poskládaný do Google Flights (odkud, kam, datum). Deal bez odkazu se nesmí zobrazit.
+- Na webu i v e-mailu: „cena ověřena <čas>“ – cena se může mezi tím změnit.
+
+---
+
+## Kroky
+
+Každý krok: Claude Code v **plan mode** → schválit → kód → spustit → pochopit → `git commit`.
+
+### Krok 0 – Příprava ✅ / ⏳
+- [x] Rešerše zdrojů (ZDROJE-DAT.md)
+- [x] Test Ryanair (funguje, CZK)
+- [x] Test SerpApi (funguje, 30 dealů / dotaz, `type=2` + okno dat)
+- [ ] `git init` + první commit
+- 🎓 Naučíš se: virtuální prostředí, `.env`, git základy
+
+### Krok 1 – Konfigurace a datový model
+- `config.yaml` (letiště, okna, prahy), `src/models.py` (třída `Deal`)
+- ✔ Hotovo když: skript načte config a vypíše ho
+- 🎓 YAML, dataclasses, struktura projektu
+
+### Krok 2 – Zdroje dat jako moduly
+- `src/sources/serpapi_deals.py`, `src/sources/ryanair.py` → obě vrací seznam `Deal`
+- Počítadlo hledání SerpApi (stop při 230/měsíc)
+- ✔ Hotovo když: `python -m src.fetch` vypíše dealy z obou zdrojů ve stejném formátu
+- 🎓 moduly, společné rozhraní, práce s API, ošetření chyb
+
+### Krok 3 – Databáze
+- `src/db.py`: SQLite tabulky `deals`, `price_history`, `serpapi_usage`
+- Ukládání s **deduplikací** (viz pravidla výše)
+- ✔ Hotovo když: 2× po sobě spuštěný fetch neudělá duplikáty
+- 🎓 SQL, primární/unikátní klíče, UPSERT (využiješ z VŠE databází)
+
+### Krok 4 – Detekce dealů
+- `src/deals.py`: pásma, prahy, obvyklá cena (medián) pro Ryanair, skóre (viz Řazení dealů)
+- Párování tam + zpět, délka pobytu podle ceny, výběr 🔥 hitů
+- Testy s vymyšlenými daty (`pytest`)
+- ✔ Hotovo když: testy procházejí a skript vypíše jen „opravdové“ dealy
+- 🎓 logika, statistika (medián), testování
+
+### Krok 5 – Web (Streamlit) lokálně
+- `app.py`: tabulka dealů řazená podle skóre, řazení podle sloupců vč. destinace/země, seskupení podle destinace, filtry, odkaz „Koupit“, stav „už neplatí“
+- ✔ Hotovo když: `streamlit run app.py` ukáže dealy z DB
+- 🎓 Streamlit, pandas, UI
+
+### Krok 6 – E-mail
+- `src/notify.py`: denní souhrn přes Gmail (jen nové / zlevněné dealy)
+- ✔ Hotovo když: přijde testovací e-mail
+- 🎓 SMTP, HTML e-mail, bezpečné heslo
+
+### Krok 7 – GitHub + automatizace
+- Repo na GitHubu, Secrets, `.github/workflows/` (SerpApi denně, Ryanair každé 4 h, e-mail ráno)
+- Ověřit, jestli Ryanair funguje z GitHub serverů (jinak Ryanair z notebooku)
+- ✔ Hotovo když: Action sama proběhne a commitne DB
+- 🎓 GitHub Actions, cron, CI
+
+### Krok 8 – Web online
+- Streamlit Community Cloud napojit na repo
+- ✔ Hotovo když: web běží na veřejné adrese a ukazuje čerstvá data
+- 🎓 deployment
+
+### Později
+- Hlídání zdraví scraperů obecně (e-mail, když jakýkoliv zdroj padá několik běhů po sobě)
+- Odhad ceny se zavazadlem, štítek ⚠️ u nepraktických časů (brzy ráno / pozdě v noci)
+- Export do kalendáře (.ics) – nepovinné
+- Wizz Air i pro hledání dealů, ladění prahů podle reálných dat, graf ceny trasy, charterová místa (Exim/Fischer, Čedok)
