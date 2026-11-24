@@ -69,6 +69,13 @@ def fetch(cfg):
     return deals
 
 
+def ryanair_url(origin, destination, dep_date):
+    """Odkaz na rezervaci na ryanair.com. Do DB se neukládá – kdykoli se dá poskládat znovu."""
+    return ("https://www.ryanair.com/cz/cs/trip/flights/select?adults=1&teens=0&children=0&infants=0"
+            f"&dateOut={dep_date}&isReturn=false"
+            f"&originIata={origin}&destinationIata={destination}")
+
+
 def flight_to_deal(flight, fetched_at):
     """Převede jeden let z knihovny ryanair-py na Deal. Když let nejde použít, vrátí None."""
     if flight.currency != "CZK":
@@ -82,9 +89,7 @@ def flight_to_deal(flight, fetched_at):
         name, country = flight.destinationFull, None
 
     dep_date = flight.departureTime.date()
-    url = ("https://www.ryanair.com/cz/cs/trip/flights/select?adults=1&teens=0&children=0&infants=0"
-           f"&dateOut={dep_date}&isReturn=false"
-           f"&originIata={flight.origin}&destinationIata={flight.destination}")
+    url = ryanair_url(flight.origin, flight.destination, dep_date)
 
     try:
         return Deal(

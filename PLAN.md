@@ -151,8 +151,14 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - 🎓 moduly, společné rozhraní, práce s API, ošetření chyb
 
 ### Krok 3 – Databáze
-- `src/db.py`: SQLite tabulky `deals`, `price_history`, `serpapi_usage`
-- Ukládání s **deduplikací** (viz pravidla výše)
+- `src/db.py`: SQLite tabulky `deals`, `price_history`, `runs` (rozhodnuto 24. 11.)
+  - `deals`: 1 řádek = 1 let, aktuální cena, `first_seen` / `last_seen`
+  - `price_history`: záznam **při změně ceny + 1× denně** i beze změny (ať medián váží každý den stejně). Nikdy nemazat.
+  - `runs`: každý běh zdroje (čas, počet, ok). Slouží pro „už neplatí“ (deal neviděl poslední úspěšný běh) a později zdraví zdrojů. Nahrazuje `serpapi_usage` (limit SerpApi se bere z Account API).
+  - Odkaz Ryanairu se **neukládá** (poskládá se z trasy + data), ukládá se jen odkaz Googlu → menší DB.
+- Ukládání s **deduplikací** (viz pravidla výše) v Pythonu (tolerance ceny se nedá vyjádřit přes SQL UNIQUE/UPSERT)
+- `fetch.py` po běhu vypíše velikost DB (MB, počet letů a cen)
+- ⚠️ Růst DB: odhad ~50–70 MB/rok. Pro SQLite OK. **Rozhodnout v kroku 7** podle reálných čísel, jak DB držet mimo git (cache/artifact/online DB, nebo commit 1×/den). Záloha: shrnout historii starší 90 dní do měsíčních souhrnů trasy – jen se souhlasem Adama (porušuje „nikdy nemazat“).
 - ✔ Hotovo když: 2× po sobě spuštěný fetch neudělá duplikáty
 - 🎓 SQL, primární/unikátní klíče, UPSERT (využiješ z VŠE databází)
 

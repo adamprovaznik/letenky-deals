@@ -1,4 +1,4 @@
-"""Stáhne dealy ze zdrojů a vypíše je.
+"""Stáhne dealy ze zdrojů, uloží je do databáze a vypíše přehled.
 
 Spuštění:
   python -m src.fetch            všechny zapnuté zdroje
@@ -6,16 +6,21 @@ Spuštění:
   python -m src.fetch serpapi    jen SerpApi (stojí 1 hledání za letiště!)
 """
 import sys
+from datetime import datetime, timezone
+from pathlib import Path
 
+from src import db
 from src.config import load_config
 from src.sources import ryanair, serpapi_deals
 
 SOURCES = {"serpapi": serpapi_deals, "ryanair": ryanair}
 SHOW_MAX = 50  # kolik nejlevnějších dealů vypsat
+DB_PATH = Path(__file__).parent.parent / "data" / "deals.db"
 
 
 def main():
     cfg = load_config()
+    conn = db.connect(DB_PATH)
 
     # které zdroje: z příkazové řádky (python -m src.fetch ryanair), jinak všechny
     if len(sys.argv) > 1:
@@ -33,14 +38,26 @@ def main():
             continue
 
         print(f"\n=== {name} ===")
+        # čas v UTC jako text '2026-11-24T07:00:00+00:00' (stejný formát jako v databázi)
+        started = datetime.now(timezone.utc).isoformat(timespec="seconds")
         # Každý zdroj zvlášť: když jeden spadne, ostatní jedou dál.
         try:
             deals = SOURCES[name].fetch(cfg)
         except Exception as e:
             print(f"{name}: spadl ({type(e).__name__}) -> pokračuju dalším zdrojem")
+            db.save_run(conn, name, started, 0, ok=False)
             continue
+
+        # 0 dealů = zdroj se přeskočil (limit SerpApi) nebo nic nevrátil -> běh neplatí jako úspěšný,
+        # jinak by všechny jeho dřívější dealy vypadaly, že "už neplatí"
+        db.save_run(conn, name, started, len(deals), ok=len(deals) > 0)
         print(f"{name}: celkem {len(deals)} dealů")
         all_deals += deals
+
+    # Uložit všechny zdroje NAJEDNOU: když Google i Ryanair najdou stejný let,
+    # nechá se levnější cena a do historie jde jen jedna (konečná) cena.
+    new, updated = db.save_deals(conn, all_deals, cfg)
+    print(f"\nDo DB: nových {new}, aktualizovaných {updated}")
 
     # seřadit od nejlevnějšího (key = podle čeho se řadí)
     all_deals.sort(key=lambda deal: deal.price_czk)
@@ -59,6 +76,13 @@ def main():
         line += f" · {d.airline or '?'} · {d.source}"
         print(line)
         print(f"    {d.booking_url}")
+
+    # velikost databáze, ať je vidět, jak roste
+    deals_count = conn.execute("SELECT COUNT(*) FROM deals").fetchone()[0]
+    history_count = conn.execute("SELECT COUNT(*) FROM price_history").fetchone()[0]
+    size_mb = DB_PATH.stat().st_size / 1024 / 1024
+    print(f"\nDB {DB_PATH.name}: {size_mb:.1f} MB · {deals_count} letů · {history_count} cen v historii")
+    conn.close()
 
 
 if __name__ == "__main__":
