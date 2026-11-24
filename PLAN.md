@@ -146,7 +146,7 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 
 ### Krok 2 – Zdroje dat jako moduly
 - `src/sources/serpapi_deals.py`, `src/sources/ryanair.py` → obě vrací seznam `Deal`
-- Počítadlo hledání SerpApi (stop při 245/měsíc, `hard_stop` v config.yaml)
+- Hlídání limitu SerpApi přes Account API (`this_month_usage`, do limitu se nepočítá); stop při 245/měsíc (`hard_stop` v config.yaml). Při vyčerpání se SerpApi přeskočí, ostatní zdroje jedou dál.
 - ✔ Hotovo když: `python -m src.fetch` vypíše dealy z obou zdrojů ve stejném formátu
 - 🎓 moduly, společné rozhraní, práce s API, ošetření chyb
 

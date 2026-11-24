@@ -20,6 +20,7 @@ class Deal:
     destination_name: str | None = None
     country: str | None = None
     airline: str | None = None
+    flight_number: str | None = None       # Ryanair zná, např. "FR 1234"
     avg_price_czk: int | None = None       # obvyklá cena
     discount_pct: int | None = None        # sleva v %
     stops: int | None = None               # 0 = přímý let
