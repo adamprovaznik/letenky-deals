@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from ryanair.types import Flight  # třída letu z knihovny ryanair-py
 
@@ -81,8 +81,13 @@ def test_bad_flight_is_dropped():
 # ---------- celé stahování (knihovna nahrazená falešnou) ----------
 
 class FakeRyanair:
-    """Napodobí knihovnu: každý dotaz vrátí 1 let, nebo vyhodí chybu."""
+    """Napodobí knihovnu: každý dotaz vrátí 1 let, nebo vyhodí chybu.
+    Z letišť v empty_airports nevrací nic (jako MUC, odkud Ryanair nelétá).
+    Z letišť ve week_only_airports létá jen v příštích 7 dnech (konec sezóny)."""
     calls = 0
+    broken = False
+    empty_airports = []
+    week_only_airports = []
 
     def __init__(self, currency=None):
         FakeRyanair.calls = 0
@@ -91,6 +96,10 @@ class FakeRyanair:
         FakeRyanair.calls += 1
         if FakeRyanair.broken:
             raise ConnectionError("403 Forbidden")
+        if airport in FakeRyanair.empty_airports:
+            return []
+        if airport in FakeRyanair.week_only_airports and date_from > date.today() + timedelta(days=7):
+            return []
         return [make_flight(origin=airport, departureTime=datetime.combine(date_from, time(6, 15)))]
 
 
@@ -101,6 +110,31 @@ def test_fetch_asks_all_days(monkeypatch):
     # na letiště: dny 0–7 po dnech (8 dotazů) + 1 dotaz na zbytek = 9; 2 letiště = 18
     assert FakeRyanair.calls == 18
     assert len(deals) == 18
+
+
+def test_airport_without_flights_is_skipped(monkeypatch):
+    FakeRyanair.broken = False
+    FakeRyanair.empty_airports = ["BTS"]  # z BTS v testu nic nelétá
+    monkeypatch.setattr(ryanair_source, "Ryanair", FakeRyanair)
+    deals = ryanair_source.fetch(CFG)
+    FakeRyanair.empty_airports = []
+    # PRG: 9 dotazů, BTS: 2 dotazy (8–60 prázdné, kontrola 0–7 prázdná -> přeskočeno)
+    assert FakeRyanair.calls == 11
+    assert len(deals) == 9
+    for d in deals:
+        assert d.origin == "PRG"
+
+
+def test_last_minute_flights_are_not_lost(monkeypatch):
+    FakeRyanair.broken = False
+    FakeRyanair.week_only_airports = ["BTS"]  # z BTS létá jen tento týden
+    monkeypatch.setattr(ryanair_source, "Ryanair", FakeRyanair)
+    deals = ryanair_source.fetch(CFG)
+    FakeRyanair.week_only_airports = []
+    # PRG: 9 dotazů; BTS: 8–60 (nic) + kontrola 0–7 (něco je) + 8 dní po jednom = 10
+    assert FakeRyanair.calls == 19
+    bts_deals = [d for d in deals if d.origin == "BTS"]
+    assert len(bts_deals) == 8  # lety na každý z dnů 0–7
 
 
 def test_fetch_stops_after_errors(monkeypatch):

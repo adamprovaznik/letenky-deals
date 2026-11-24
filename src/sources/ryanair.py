@@ -17,14 +17,15 @@ def fetch(cfg):
     fetched_at = datetime.now(timezone.utc)
 
     # Jaké úseky dat se budou ptát (od, do):
-    # dny 0–7 po jednotlivých dnech -> cena na každý den,
-    # zbytek jedním dotazem -> nejlevnější let do každé destinace za celé období.
+    # 1. dny 8–60 jedním dotazem -> nejlevnější let do každé destinace za celé období.
+    #    Je první schválně: když tady nic není, Ryanair z letiště nelétá a zbytek se přeskočí.
+    # 2. dny 0–7 po jednotlivých dnech -> cena na každý den.
     ranges = []
+    ranges.append((today + timedelta(days=settings["day_by_day"] + 1),
+                   today + timedelta(days=settings["days_ahead"])))
     for day in range(settings["day_by_day"] + 1):
         d = today + timedelta(days=day)
         ranges.append((d, d))
-    ranges.append((today + timedelta(days=settings["day_by_day"] + 1),
-                   today + timedelta(days=settings["days_ahead"])))
 
     api = Ryanair(currency="CZK")
     deals = []
@@ -32,9 +33,11 @@ def fetch(cfg):
     for airport in settings["airports"]:
         airport_count = 0
         for date_from, date_to in ranges:
+            failed = False
             try:
                 flights = api.get_cheapest_flights(airport, date_from, date_to)
             except Exception as e:
+                failed = True
                 errors += 1
                 print(f"Ryanair {airport} {date_from}: chyba ({type(e).__name__}: {e})")
                 if errors >= MAX_ERRORS:
@@ -49,6 +52,19 @@ def fetch(cfg):
                     airport_count += 1
 
             time.sleep(random.uniform(pause_from, pause_to))  # pauza, ať Ryanair nezatěžujeme
+
+            # Po prvním dotazu (8–60 dní): žádný let a žádná chyba -> možná odsud Ryanair nelétá.
+            # Ověříme jedním dotazem celý příští týden (0–7), ať nepřijdeme o last-minute lety
+            # (např. poslední lety sezóny). Když je i ten prázdný, letiště přeskočíme.
+            if (date_from, date_to) == ranges[0] and len(flights) == 0 and not failed:
+                try:
+                    week = api.get_cheapest_flights(airport, today, today + timedelta(days=settings["day_by_day"]))
+                except Exception:
+                    week = None  # chyba -> nevíme, radši projdeme dny 0–7 normálně
+                time.sleep(random.uniform(pause_from, pause_to))
+                if week == []:
+                    print(f"Ryanair {airport}: v příštích {settings['days_ahead']} dnech žádný let -> přeskakuju")
+                    break
         print(f"Ryanair {airport}: {airport_count} letů")
     return deals
 
