@@ -1,0 +1,91 @@
+import pytest
+
+from src.config import load_config
+
+VALID = """
+currency: CZK
+airports: {PRG: 0, VIE: 700}
+sources:
+  serpapi: {enabled: true, airports: [PRG, VIE], days_ahead: 7, monthly_limit: 250, hard_stop: 245}
+deal_bands:
+  - {name: last-minute, max_days: 3, min_discount_pct: 50}
+  - {name: brzy, max_days: 7, min_discount_pct: 60}
+duplicates: {price_tolerance_pct: 5, price_tolerance_czk: 200}
+"""
+
+
+def write(tmp_path, text):
+    p = tmp_path / "config.yaml"
+    p.write_text(text, encoding="utf-8")
+    return p
+
+
+def test_real_config_loads():
+    cfg = load_config()
+    assert cfg["currency"] == "CZK"
+    assert "PRG" in cfg["airports"]
+
+
+def test_valid_config(tmp_path):
+    cfg = load_config(write(tmp_path, VALID))
+    assert cfg["airports"]["VIE"] == 700
+
+
+def test_unknown_airport_in_source(tmp_path):
+    with pytest.raises(ValueError, match="PGR"):
+        load_config(write(tmp_path, VALID.replace("[PRG, VIE]", "[PGR, VIE]")))
+
+
+def test_bad_airport_code(tmp_path):
+    with pytest.raises(ValueError, match="kód letiště"):
+        load_config(write(tmp_path, VALID.replace("VIE: 700", "vie: 700")))
+
+
+def test_bands_not_sorted(tmp_path):
+    with pytest.raises(ValueError, match="seřazené"):
+        load_config(write(tmp_path, VALID.replace("max_days: 7", "max_days: 2")))
+
+
+def test_discount_out_of_range(tmp_path):
+    with pytest.raises(ValueError, match="0–100"):
+        load_config(write(tmp_path, VALID.replace("min_discount_pct: 60", "min_discount_pct: 160")))
+
+
+def test_hard_stop_over_limit(tmp_path):
+    with pytest.raises(ValueError, match="hard_stop"):
+        load_config(write(tmp_path, VALID.replace("hard_stop: 245", "hard_stop: 300")))
+
+
+@pytest.mark.parametrize("text", ["", "jen text bez struktury"])
+def test_empty_or_broken_config(tmp_path, text):
+    with pytest.raises(ValueError, match="prázdný"):
+        load_config(write(tmp_path, text))
+
+
+BANDS = """deal_bands:
+  - {name: last-minute, max_days: 3, min_discount_pct: 50}
+  - {name: brzy, max_days: 7, min_discount_pct: 60}
+"""
+
+
+# (co v VALID nahradit, čím, jaký text čekáme v chybě)
+@pytest.mark.parametrize("old, new, error", [
+    ("currency: CZK", "currency: EUR", "CZK"),
+    ("airports: {PRG: 0, VIE: 700}", "airports: {}", "chybí seznam"),
+    ("VIE: 700", "VIE: -100", "cena cesty"),
+    ("VIE: 700", "VIE: sedmset", "cena cesty"),
+    ("min_discount_pct: 60", "min_discount_pct: -1", "0–100"),
+    (BANDS, "", "deal_bands"),
+    ("{name: brzy, max_days: 7, min_discount_pct: 60}", "{name: brzy, max_days: 7}", "min_discount_pct"),
+    ("duplicates: {price_tolerance_pct: 5, price_tolerance_czk: 200}", "", "duplicates"),
+])
+def test_invalid_config(tmp_path, old, new, error):
+    assert old in VALID  # pojistka: kdyby se VALID změnil, replace by tiše nic neudělal
+    with pytest.raises(ValueError, match=error):
+        load_config(write(tmp_path, VALID.replace(old, new)))
+
+
+def test_discount_boundaries_ok(tmp_path):
+    text = VALID.replace("min_discount_pct: 50", "min_discount_pct: 0").replace(
+        "min_discount_pct: 60", "min_discount_pct: 100")
+    load_config(write(tmp_path, text))  # 0 a 100 % jsou ještě v pořádku → žádná chyba

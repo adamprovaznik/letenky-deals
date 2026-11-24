@@ -1,0 +1,44 @@
+# Nastavení appky. Jen neosobní věci – klíče, hesla a e-mail patří do .env.
+currency: CZK
+
+airports:              # IATA kód: cena cesty z Prahy na letiště v Kč (odhad, doladíš)
+  PRG: 0
+  BRQ: 300
+  PED: 300
+  OSR: 600
+  BTS: 600
+  VIE: 700
+  KTW: 700
+  WRO: 700
+  BER: 800
+  NUE: 800
+  MUC: 800
+
+sources:
+  serpapi:
+    enabled: true
+    airports: [PRG, BTS, KTW, VIE, WRO, BER]
+    days_ahead: 7          # okno odletu 0–7 dní
+    monthly_limit: 250
+    hard_stop: 245         # při tomto počtu hledání za měsíc stop
+  ryanair:
+    enabled: true
+    airports: [PRG, BTS, KTW, VIE, WRO, BER, MUC, BRQ, OSR, PED, NUE]
+    days_ahead: 60
+    pause_seconds: [1, 3]  # náhodná pauza mezi dotazy (od, do)
+
+deal_bands:            # pásma podle dnů do odletu, od nejbližšího
+  - name: last-minute
+    max_days: 3
+    min_discount_pct: 50
+  - name: brzy
+    max_days: 7
+    min_discount_pct: 60
+  - name: později
+    max_days: 60
+    min_discount_pct: 70
+    absolute_max_czk: 500  # nebo deal, když je cena pod touto hranicí
+
+duplicates:
+  price_tolerance_pct: 5
+  price_tolerance_czk: 200

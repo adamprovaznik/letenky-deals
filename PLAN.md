@@ -136,7 +136,7 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - [x] Rešerše zdrojů (ZDROJE-DAT.md)
 - [x] Test Ryanair (funguje, CZK)
 - [x] Test SerpApi (funguje, 30 dealů / dotaz, `type=2` + okno dat)
-- [ ] `git init` + první commit
+- [x] `git init` + první commit
 - 🎓 Naučíš se: virtuální prostředí, `.env`, git základy
 
 ### Krok 1 – Konfigurace a datový model
@@ -146,7 +146,7 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 
 ### Krok 2 – Zdroje dat jako moduly
 - `src/sources/serpapi_deals.py`, `src/sources/ryanair.py` → obě vrací seznam `Deal`
-- Počítadlo hledání SerpApi (stop při 230/měsíc)
+- Počítadlo hledání SerpApi (stop při 245/měsíc, `hard_stop` v config.yaml)
 - ✔ Hotovo když: `python -m src.fetch` vypíše dealy z obou zdrojů ve stejném formátu
 - 🎓 moduly, společné rozhraní, práce s API, ošetření chyb
 
