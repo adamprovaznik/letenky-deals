@@ -192,8 +192,14 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - 🗓️ Víkendové výlety: `src/czech_calendar.py` – české svátky (vč. Velikonoc) a `is_weekend_trip` (max 1 pracovní den mezi odletem a návratem, aspoň 1 volný den, max 5 nocí); výlet má příznak `weekend`
 - 🚨 Extrémní slevy 90 %+ už byly z kroku 4a
 
-### Krok 5 – Web (Streamlit) lokálně
-- `app.py`: tabulka dealů řazená podle skóre, řazení podle sloupců vč. destinace/země, seskupení podle destinace, filtry, odkaz „Koupit“, stav „už neplatí“
+### Krok 5 – Web (Streamlit) lokálně ✅ (Claude v chatu, 8. 12.)
+- `app.py` (`streamlit run app.py`) – jen UI; data skládá `src/web_data.py` (testovatelné bez prohlížeče)
+- Záložky: 🔥 Hity (karty s tlačítky Koupit tam / zpět / Google) · ✈️ Dealy (tabulka) · 📈 Graf ceny (let + trasa po dnech) · ℹ️ Stav (běhy zdrojů, velikost DB)
+- Filtry: odkud, země, max cena, min sleva, odlet za X dní, jen přímé, jen ⭐, jen 🗓️ víkendy; délka pobytu „podle ceny“ / vlastní posuvník; ⌛ i neplatné
+- Řazení: skóre, sleva, cena ↑↓, celkem tam+zpět, ušetřeno, odlet, vzdálenost ↑↓, destinace, země (+ klik na záhlaví)
+- Seskupení podle destinace (rozbalovací řádky), 🚨 upozornění na slevy 90 %+, „cena ověřena“ v pražském čase
+- Online: když `data/deals.db` chybí, stáhne DB z `DB_URL` (Secrets) – viz krok 7/8
+- Testy: `tests/test_web_data.py`, `tests/test_app.py` (Streamlit AppTest)
 - ✔ Hotovo když: `streamlit run app.py` ukáže dealy z DB
 - 🎓 Streamlit, pandas, UI
 

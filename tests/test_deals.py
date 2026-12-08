@@ -190,3 +190,11 @@ def test_favorite_needs_smaller_discount(monkeypatch):
 def test_favorites_from_env(monkeypatch):
     monkeypatch.setenv("FAVORITES", "agp, LIS,")
     assert deals.get_favorites({"favorites": ["OPO"]}) == {"AGP", "LIS", "OPO"}
+
+
+def test_expired_deal_only_on_request():
+    conn = setup([ryanair_deal(price_czk=500)], daily_medians=[1500] * 5)
+    db.save_run(conn, "ryanair", RUN2.isoformat(), 900, ok=True)  # novější běh let už neviděl
+    assert found_prices(conn) == []
+    found = deals.find_deals(conn, CFG, TODAY, include_expired=True)
+    assert len(found) == 1 and found[0]["expired"]
