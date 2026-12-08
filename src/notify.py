@@ -133,7 +133,7 @@ def build_html(hits, deals, notices):
         parts.append("<h2>✈️ Nové dealy</h2>")
         parts += [f"<p>{deal_line(r)}</p>" for r in deals]
     parts.append('<p style="color:#888;font-size:12px;">Ceny se mohou změnit – před koupí ověř. '
-                 "Ceny zahrnují cestu z Prahy na letiště, kde je uvedeno.</p></div>")
+                 "„Celkem“ zahrnuje i cestu z Prahy na letiště a zpět.</p></div>")
     return "\n".join(parts)
 
 
