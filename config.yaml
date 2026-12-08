@@ -44,6 +44,7 @@ deals:
   # 0,22 Kč/km: Málaga (2 200 km) pod 484 Kč, Tenerife (3 350 km) pod 736 Kč.
   absolute_max_czk_per_km: 0.22
   extreme_discount_pct: 90   # 🚨 od této slevy "kup rychle, může to být chybová cena"
+  favorite_discount_bonus: 15 # ⭐ u oblíbených destinací stačí o tolik procentních bodů menší sleva
 
 baseline:                    # obvyklá cena trasy
   days: 60                   # z denních mediánů trasy za posledních 60 dní
@@ -77,3 +78,12 @@ returns:                     # hledání cesty zpět (Ryanair, zdarma)
 hits:                        # 🔥 hity = celý výlet tam + zpět výrazně pod obvyklou cenou
   min_discount_pct: 70
   max_hits: 10
+
+# ⭐ Oblíbené destinace (IATA kódy cílových letišť, např. [AGP, LIS, OPO]).
+# Repo může být veřejné -> když je nechceš ukazovat, nech tu [] a dej je do .env / GitHub Secrets:
+#   FAVORITES=AGP,LIS,OPO
+favorites: []
+
+weekend:                     # 🗓️ filtr "víkendové výlety" (víkend / svátky ± 1 den)
+  max_workdays_between: 1
+  max_nights: 5

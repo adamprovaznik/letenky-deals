@@ -3,6 +3,7 @@
 Spuštění (nejde na internet, jen čte data/deals.db):
   python -m src.deals
 """
+import os
 import statistics
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -34,6 +35,17 @@ def get_baseline(conn, origin, destination, today, cfg):
     return round(statistics.median(medians))
 
 
+def get_favorites(cfg):
+    """⭐ Oblíbené destinace: z config.yaml (favorites) + z proměnné prostředí FAVORITES="AGP,LIS".
+    Vrací množinu IATA kódů."""
+    favorites = set(cfg.get("favorites") or [])
+    for code in os.getenv("FAVORITES", "").split(","):
+        code = code.strip().upper()
+        if code:
+            favorites.add(code)
+    return favorites
+
+
 def find_deals(conn, cfg, today):
     """Vrátí seznam dealů (slovníky) seřazený podle skóre, nejlepší první. today = '2026-11-24'."""
     load_airports()  # tabulka letišť se souřadnicemi (z knihovny ryanair-py)
@@ -50,6 +62,8 @@ def find_deals(conn, cfg, today):
         "SELECT * FROM deals WHERE dep_date >= ? AND dep_date <= ?", (today, last_day)
     ).fetchall()
 
+    favorites = get_favorites(cfg)
+    favorite_bonus = cfg["deals"].get("favorite_discount_bonus", 0)
     baselines = {}  # obvyklé ceny už spočítaných tras (ať se nepočítají pro každý let znovu)
     found = []
     for row in rows:
@@ -90,8 +104,10 @@ def find_deals(conn, cfg, today):
             km = None
             limit = None
 
-        # 5) je to deal?
-        by_discount = discount is not None and discount >= band["min_discount_pct"]
+        # 5) je to deal? (⭐ oblíbená destinace -> stačí menší sleva)
+        is_favorite = row["destination"] in favorites
+        bonus = favorite_bonus if is_favorite else 0
+        by_discount = discount is not None and discount >= band["min_discount_pct"] - bonus
         by_limit = limit is not None and price <= limit
         if not by_discount and not by_limit:
             continue
@@ -131,6 +147,8 @@ def find_deals(conn, cfg, today):
             "by_limit": by_limit and not by_discount,
             "extreme": discount is not None and discount >= cfg["deals"]["extreme_discount_pct"],
             "transfer": transfer,
+            "favorite": is_favorite,
+            "favorite_bonus": bonus,
             "score": round(score),
             "url": url,
         })
@@ -149,7 +167,12 @@ def main():
     for d in deals:
         row = d["row"]
         dep = date.fromisoformat(row["dep_date"])
-        line = "🚨 " if d["extreme"] else "   "
+        if d["extreme"]:
+            line = "🚨 "
+        elif d["favorite"]:
+            line = "⭐ "
+        else:
+            line = "   "
         line += f"{row['origin']} → {row['destination']} {row['destination_name'] or ''}"
         line += f" · {DAY_NAMES[dep.weekday()]} {dep:%d. %m.}"
         if row["dep_time"] is not None:

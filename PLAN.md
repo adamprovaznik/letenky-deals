@@ -187,6 +187,11 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - ⏳ Ještě ne: Wizz Air a fast-flights pro cestu zpět (nejde otestovat z Claude prostředí – blokované) → Později
 - 🎓 práce s API, testy s falešným API (FakeRyanair), řazení podle více klíčů
 
+### Doplňky ✅ (Claude v chatu, 8. 12.)
+- ⭐ Oblíbené destinace: `favorites` v config.yaml nebo `FAVORITES=AGP,LIS` v .env / Secrets (repo může být veřejné); práh slevy −15 bodů (`deals.favorite_discount_bonus`), platí i pro 🔥 hity
+- 🗓️ Víkendové výlety: `src/czech_calendar.py` – české svátky (vč. Velikonoc) a `is_weekend_trip` (max 1 pracovní den mezi odletem a návratem, aspoň 1 volný den, max 5 nocí); výlet má příznak `weekend`
+- 🚨 Extrémní slevy 90 %+ už byly z kroku 4a
+
 ### Krok 5 – Web (Streamlit) lokálně
 - `app.py`: tabulka dealů řazená podle skóre, řazení podle sloupců vč. destinace/země, seskupení podle destinace, filtry, odkaz „Koupit“, stav „už neplatí“
 - ✔ Hotovo když: `streamlit run app.py` ukáže dealy z DB

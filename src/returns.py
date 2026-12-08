@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 from src import db
 from src.config import load_config
+from src.czech_calendar import is_weekend_trip
 from src.deals import find_deals
 from src.sources.ryanair import ryanair_url
 
@@ -187,10 +188,15 @@ def make_trip(conn, deal, cfg, stay=None):
     if back["to_airport"] == row["origin"]:
         google = google_return_url(row["origin"], row["destination"], row["dep_date"], back["dep_date"])
 
+    weekend_cfg = cfg.get("weekend", {})
+    weekend = is_weekend_trip(row["dep_date"], back["dep_date"],
+                              weekend_cfg.get("max_workdays_between", 1), weekend_cfg.get("max_nights", 5))
+
     return {
         "deal": deal,
         "back": back,
         "nights": nights,
+        "weekend": weekend,
         "total": total,
         "usual_total": usual_total,
         "discount": discount,
@@ -233,7 +239,8 @@ def print_hits(hits):
     for t in hits:
         row = t["deal"]["row"]
         back = t["back"]
-        line = (f"🔥 {row['origin']} → {row['destination']} {row['destination_name'] or ''}"
+        line = "🗓️" if t["weekend"] else ""
+        line += (f"🔥 {row['origin']} → {row['destination']} {row['destination_name'] or ''}"
                 f" · {row['dep_date']} – {back['dep_date']} ({t['nights']} dní)"
                 f" · tam {row['price_czk']} Kč + zpět do {back['to_airport']} {back['price_czk']} Kč"
                 f" · celkem {t['total']} Kč")

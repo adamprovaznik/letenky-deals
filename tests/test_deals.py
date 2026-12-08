@@ -172,3 +172,21 @@ def test_transfer_cost_lowers_score():
     found = deals.find_deals(conn, CFG, TODAY)
     assert [d["row"]["origin"] for d in found] == ["PRG", "VIE"]  # Praha první, Vídeň má +700 Kč cestu
     assert found[0]["score"] - found[1]["score"] == 14            # 700 Kč / 100 × 2 body
+
+
+# ---------- ⭐ oblíbené ----------
+
+def test_favorite_needs_smaller_discount(monkeypatch):
+    monkeypatch.delenv("FAVORITES", raising=False)
+    cfg = dict(CFG, deals=dict(CFG["deals"], favorite_discount_bonus=15))
+    # −53 % za 4 dny: normálně je potřeba 60 %
+    conn = setup([ryanair_deal(price_czk=700)], daily_medians=[1500] * 5)
+    assert deals.find_deals(conn, cfg, TODAY) == []
+    cfg["favorites"] = ["BCN"]            # oblíbená -> stačí 45 %
+    found = deals.find_deals(conn, cfg, TODAY)
+    assert len(found) == 1 and found[0]["favorite"]
+
+
+def test_favorites_from_env(monkeypatch):
+    monkeypatch.setenv("FAVORITES", "agp, LIS,")
+    assert deals.get_favorites({"favorites": ["OPO"]}) == {"AGP", "LIS", "OPO"}

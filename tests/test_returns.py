@@ -204,3 +204,11 @@ def test_google_oneway_url():
     url = returns.google_oneway_url("BCN", "PRG", "2026-11-30")
     assert url.startswith("https://www.google.com/travel/flights?q=")
     assert "BCN" in url and "2026-11-30" in url
+
+
+def test_trip_weekend_flag():
+    # deal pá 27. 11. 2026, zpět ne 29. 11. -> víkend
+    conn = setup([google_deal(dep_date=date(2026, 11, 27))])
+    back("PRG", 2, 450, out_date="2026-11-27", conn=conn)
+    trip = returns.make_trip(conn, returns.find_deals(conn, CFG, TODAY)[0], CFG)
+    assert trip["weekend"]
