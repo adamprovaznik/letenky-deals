@@ -1,0 +1,89 @@
+from datetime import date
+
+from src import db, notify
+from tests.test_returns import CFG, RUN1, TODAY, back, google_deal, setup
+
+
+def test_new_deal_and_hit_are_collected_once():
+    conn = setup([google_deal()])
+    back("PRG", 2, 450, conn=conn)
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    assert len(hits) == 1 and len(deals) == 1 and notices == []
+    notify.mark_sent(conn, hits, deals, notices, RUN1.isoformat())
+    assert notify.collect(conn, CFG, TODAY) == ([], [], [])   # podruhé nic
+
+
+def test_cheaper_deal_is_sent_again():
+    conn = setup([google_deal()])
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    notify.mark_sent(conn, hits, deals, notices, RUN1.isoformat())
+    conn.execute("UPDATE deals SET price_czk = 500")             # zlevnil
+    assert len(notify.collect(conn, CFG, TODAY)[1]) == 1
+    conn.execute("UPDATE deals SET price_czk = 650")             # zdražil -> ne
+    assert notify.collect(conn, CFG, TODAY)[1] == []
+
+
+def test_notice_once_per_period():
+    conn = setup([])
+    db.add_notice(conn, "serpapi_limit", "2026-11", "SerpApi došlo", RUN1.isoformat())
+    db.add_notice(conn, "serpapi_limit", "2026-11", "SerpApi došlo", RUN1.isoformat())  # podruhé nic
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    assert len(notices) == 1
+    notify.mark_sent(conn, hits, deals, notices, RUN1.isoformat())
+    assert notify.collect(conn, CFG, TODAY)[2] == []
+
+
+def test_email_content():
+    conn = setup([google_deal(destination_name="Barcelona", country="Spain")])
+    back("PRG", 2, 450, conn=conn)
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    body = notify.build_html(hits, deals, notices)
+    assert "Barcelona" in body and "1050 Kč" in body
+    assert "https://www.ryanair.com/" in body                    # odkaz na cestu zpět
+    assert notify.subject(hits, deals, notices) == "✈️ Letenky Deals: 🔥 1 hitů, 1 nových dealů"
+
+
+def test_extreme_first_and_in_subject():
+    conn = setup([google_deal(), google_deal(destination="AGP", price_czk=200, avg_price_czk=3000)])
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    assert deals[0]["extreme"]                                    # −93 % první
+    assert notify.subject(hits, deals, notices).startswith("✈️ Letenky Deals: 🚨 1× sleva 90 %+")
+
+
+def test_send_email_without_password_fails(monkeypatch):
+    monkeypatch.setattr(notify, "load_dotenv", lambda: None)
+    monkeypatch.delenv("GMAIL_USER", raising=False)
+    monkeypatch.delenv("GMAIL_APP_PASSWORD", raising=False)
+    try:
+        notify.send_email("x", "<p>x</p>", "x")
+        assert False, "mělo selhat"
+    except RuntimeError as e:
+        assert "GMAIL" in str(e)
+
+
+def test_send_email_uses_ssl(monkeypatch):
+    sent = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            sent["server"] = (host, port)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def login(self, user, password):
+            sent["login"] = user
+
+        def send_message(self, msg):
+            sent["to"] = msg["To"]
+
+    monkeypatch.setattr(notify, "load_dotenv", lambda: None)
+    monkeypatch.setattr(notify.smtplib, "SMTP_SSL", FakeSMTP)
+    monkeypatch.setenv("GMAIL_USER", "ja@gmail.com")
+    monkeypatch.setenv("GMAIL_APP_PASSWORD", "heslo")
+    monkeypatch.delenv("EMAIL_TO", raising=False)
+    notify.send_email("Předmět", "<p>x</p>", "x")
+    assert sent == {"server": ("smtp.gmail.com", 465), "login": "ja@gmail.com", "to": "ja@gmail.com"}

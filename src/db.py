@@ -7,6 +7,8 @@ Tabulky:
   route_daily    souhrn trasy za den (medián, min, max) – z toho se počítá obvyklá cena
   returns        lety ZPĚT z destinace na naše letiště (Krok 4b)
   return_searches kdy jsme cestu zpět pro (destinace, den příletu, úsek pobytu) naposledy hledali
+  alerts_sent    co už odešlo e-mailem (a za kolik) – znovu jen když zlevní (Krok 6)
+  notices        upozornění pro e-mail, např. "SerpApi vyčerpáno" – 1× za období
 """
 import sqlite3
 import statistics
@@ -92,6 +94,23 @@ CREATE TABLE IF NOT EXISTS return_searches (
     stay_to      INTEGER NOT NULL,
     searched_at  TEXT NOT NULL,
     PRIMARY KEY (from_airport, out_date, stay_from)
+);
+
+-- co už odešlo e-mailem: klíč 'deal:12' nebo 'hit:12:PRG:2026-12-01' + cena v tu chvíli
+CREATE TABLE IF NOT EXISTS alerts_sent (
+    key       TEXT PRIMARY KEY,
+    price_czk INTEGER NOT NULL,
+    sent_at   TEXT NOT NULL
+);
+
+-- upozornění pro e-mail (1× za období, např. za měsíc)
+CREATE TABLE IF NOT EXISTS notices (
+    kind       TEXT NOT NULL,      -- 'serpapi_limit'
+    period     TEXT NOT NULL,      -- '2026-12'
+    text       TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    sent_at    TEXT,               -- NULL = ještě neodesláno
+    PRIMARY KEY (kind, period)
 );
 """
 
@@ -418,4 +437,13 @@ def cleanup_returns(conn, today):
     """Smaže lety zpět k letům tam, které už odletěly (nikdo je nekoupí, k ničemu nejsou)."""
     conn.execute("DELETE FROM returns WHERE out_date < ?", (today,))
     conn.execute("DELETE FROM return_searches WHERE out_date < ?", (today,))
+    conn.commit()
+
+
+def add_notice(conn, kind, period, text, created_at):
+    """Přidá upozornění pro e-mail. Stejné (kind, period) se přidá jen jednou."""
+    conn.execute(
+        "INSERT OR IGNORE INTO notices (kind, period, text, created_at) VALUES (?, ?, ?, ?)",
+        (kind, period, text, created_at),
+    )
     conn.commit()
