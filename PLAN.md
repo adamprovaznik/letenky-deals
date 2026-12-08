@@ -29,8 +29,11 @@ Postup: malé kroky, každý krok = funguje + commit do gitu. U každého kroku 
 |---|---|
 | do 3 dnů | 50 %+ |
 | do 7 dnů | 60 %+ |
-| 8–60 dní | 70 %+ nebo pod absolutní limit (např. 500 Kč) |
-- Sleva: u SerpApi bere `discount_percentage` od Googlu. U Ryanairu vlastní výpočet proti obvyklé ceně trasy (medián z historie).
+| 8–60 dní | 70 %+ |
+- **Ve všech pásmech navíc: limit podle vzdálenosti** – deal, když cena ≤ vzdálenost × **0,22 Kč/km** (rozhodnuto 24. 11.). Pevný limit 500 Kč by dal ~92 „dealů“ na běh (hlavně krátké lety). Vzdálenost z `ryanair-py` (OurAirports).
+  - Dálkové lety (Asie apod.) řeší sleva od Googlu, ne limit. Kdyby přibyl dálkový zdroj bez slevy → limit po pásmech vzdálenosti.
+- Sleva: u SerpApi proti `average_price` od Googlu. U Ryanairu proti obvyklé **last-minute** ceně trasy – jen pro odlet do 7 dní (viz Krok 4a). Pro 8–60 dní Ryanair obvyklou cenu neumí → jen limit za km.
+- 🚨 Sleva 90 %+ = „extrémní“.
 - Všechny prahy v `config.yaml`.
 
 ### Duplikáty
@@ -162,12 +165,19 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - ✔ Hotovo když: 2× po sobě spuštěný fetch neudělá duplikáty
 - 🎓 SQL, primární/unikátní klíče, UPSERT (využiješ z VŠE databází)
 
-### Krok 4 – Detekce dealů
-- `src/deals.py`: pásma, prahy, obvyklá cena (medián) pro Ryanair, skóre (viz Řazení dealů)
-- Párování tam + zpět, délka pobytu podle ceny, výběr 🔥 hitů
+### Krok 4a – Detekce dealů (cesta tam)
+- `src/deals.py` (`python -m src.deals`, jen čte DB): pásma, prahy, limit za km, skóre (viz Řazení dealů), jen platné lety (`runs`)
+- **Obvyklá cena** (rozhodnuto 24. 11.):
+  - tabulka `route_daily`: 1 řádek = trasa × den (medián 8+ dní, medián last-minute 0–7 dní, min, max, počet) – UPSERT po každém běhu
+  - obvyklá cena = **medián denních last-minute mediánů** za 60 dní, min. 5 dní dat
+  - jen pro odlet do 7 dní: pro 8–60 dní Ryanair vrací 1 dotazem jen nejlevnější let za celé období → medián by byl moc nízký
+- **Historie**: 7 dní po odletu se detail letu shrne do `deals` (první/min/max cena, kolik dní předem byl nejlevnější, počet změn) a smaže → `price_history` přestane růst
 - Testy s vymyšlenými daty (`pytest`)
 - ✔ Hotovo když: testy procházejí a skript vypíše jen „opravdové“ dealy
-- 🎓 logika, statistika (medián), testování
+- 🎓 logika, statistika (medián), UPSERT, migrace DB, testování
+
+### Krok 4b – Cesta zpět a 🔥 hity
+- Párování tam + zpět, délka pobytu podle ceny, výběr 🔥 hitů (nové stahování letů zpět)
 
 ### Krok 5 – Web (Streamlit) lokálně
 - `app.py`: tabulka dealů řazená podle skóre, řazení podle sloupců vč. destinace/země, seskupení podle destinace, filtry, odkaz „Koupit“, stav „už neplatí“
@@ -195,3 +205,5 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - Odhad ceny se zavazadlem, štítek ⚠️ u nepraktických časů (brzy ráno / pozdě v noci)
 - Export do kalendáře (.ics) – nepovinné
 - Wizz Air i pro hledání dealů, ladění prahů podle reálných dat, graf ceny trasy, charterová místa (Exim/Fischer, Čedok)
+- **Ryanair cenový kalendář 1× denně** (1 dotaz = ceny na měsíc pro 1 trasu, ~390 dotazů/den) → obvyklá cena i pro odlety 8–60 dní. `ryanair-py` to neumí, endpoint ověřit lokálně. Ukládat do `route_daily.median_czk`.
+- Ochrana obvyklé ceny proti dlouhé akci na celé trase (nepočítat ceny označené jako deal) – až podle dat

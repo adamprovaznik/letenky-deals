@@ -1,9 +1,13 @@
+import sqlite3
 from datetime import date, datetime, time, timezone
 
 from src import db
 from src.models import Deal
 
-CFG = {"duplicates": {"price_tolerance_pct": 5, "price_tolerance_czk": 200}}
+CFG = {
+    "duplicates": {"price_tolerance_pct": 5, "price_tolerance_czk": 200},
+    "baseline": {"min_days_before": 8, "history_keep_days_after_departure": 7},
+}
 
 # časy běhů (UTC). Jedno volání save_deals = jeden běh.
 RUN1 = datetime(2026, 11, 24, 7, 0, tzinfo=timezone.utc)    # dnes ráno
@@ -213,4 +217,113 @@ def test_db_file_is_created(tmp_path):
     assert path.exists()
     # znovu otevřít: tabulky už jsou, data zůstala
     conn = db.connect(path)
+    assert count(conn, "deals") == 1
+
+
+# ---------- denní souhrn trasy (route_daily) ----------
+
+def daily(conn, destination="BCN"):
+    return conn.execute(
+        "SELECT * FROM route_daily WHERE destination = ? ORDER BY day", (destination,)
+    ).fetchall()
+
+
+def test_route_daily_medians():
+    conn = db.connect(":memory:")
+    # 24. 11.: lety za 10, 11, 12 dní (normální ceny) a 1 let za 4 dny (last-minute)
+    flights = [
+        ryanair_deal(dep_date=date(2026, 12, 4), price_czk=1000),
+        ryanair_deal(dep_date=date(2026, 12, 5), price_czk=1200),
+        ryanair_deal(dep_date=date(2026, 12, 6), price_czk=1500),
+        ryanair_deal(dep_date=date(2026, 11, 28), price_czk=2500),
+    ]
+    db.save_deals(conn, flights, CFG)
+    db.update_route_daily(conn, "2026-11-24", CFG)
+    row = daily(conn)[0]
+    assert row["day"] == "2026-11-24"
+    assert row["median_czk"] == 1200             # medián z 1000, 1200, 1500 (8+ dní)
+    assert row["lastminute_median_czk"] == 2500  # jen let za 4 dny
+    assert row["min_czk"] == 1000
+    assert row["max_czk"] == 2500
+    assert row["count"] == 4
+
+
+def test_route_daily_today_is_recomputed_not_duplicated():
+    conn = db.connect(":memory:")
+    db.save_deals(conn, [ryanair_deal(dep_date=date(2026, 12, 10), price_czk=1000)], CFG)
+    db.update_route_daily(conn, "2026-11-24", CFG)
+    # další běh téhož dne: cena se změnila -> dnešní souhrn se přepočítá (UPSERT), řádek zůstane 1
+    db.save_deals(conn, [ryanair_deal(dep_date=date(2026, 12, 10), price_czk=800, fetched_at=RUN2)], CFG)
+    db.update_route_daily(conn, "2026-11-24", CFG)
+    rows = daily(conn)
+    assert len(rows) == 1
+    assert rows[0]["median_czk"] == 900  # medián z 1000 a 800
+    assert rows[0]["count"] == 2
+
+
+def test_route_daily_old_day_is_not_recomputed():
+    conn = db.connect(":memory:")
+    db.save_deals(conn, [ryanair_deal(dep_date=date(2026, 12, 10), price_czk=1000)], CFG)
+    db.update_route_daily(conn, "2026-11-24", CFG)
+    conn.execute("UPDATE route_daily SET median_czk = 1 WHERE day = '2026-11-24'")  # označíme si ho
+    db.update_route_daily(conn, "2026-11-25", CFG)  # další den: 24. 11. už se nepřepočítá
+    assert daily(conn)[0]["median_czk"] == 1
+
+
+def test_route_daily_backfills_missing_day():
+    conn = db.connect(":memory:")
+    db.save_deals(conn, [ryanair_deal(dep_date=date(2026, 12, 10), price_czk=1000)], CFG)  # 24. 11.
+    db.update_route_daily(conn, "2026-11-26", CFG)  # souhrn spuštěn až 26. 11. -> 24. 11. se dopočítá
+    assert [r["day"] for r in daily(conn)] == ["2026-11-24"]
+
+
+# ---------- shrnutí a smazání historie odletěných letů ----------
+
+def test_cleanup_summarizes_and_deletes_old_history():
+    conn = db.connect(":memory:")
+    flight = dict(dep_date=date(2026, 11, 28))  # odlet 28. 11.
+    db.save_deals(conn, [ryanair_deal(price_czk=900, **flight)], CFG)
+    db.save_deals(conn, [ryanair_deal(price_czk=700, fetched_at=NEXT_DAY, **flight)], CFG)
+    db.save_deals(conn, [ryanair_deal(price_czk=1100, fetched_at=datetime(2026, 11, 27, 7, 0, tzinfo=timezone.utc),
+                                      **flight)], CFG)
+    assert history_prices(conn) == [900, 700, 1100]
+
+    assert db.cleanup_history(conn, "2026-12-04", CFG) == 0  # 6 dní po odletu -> ještě ne
+    assert db.cleanup_history(conn, "2026-12-06", CFG) == 1  # 8 dní po odletu -> shrnout a smazat
+
+    row = all_deals(conn)[0]
+    assert row["price_first"] == 900
+    assert row["price_min"] == 700
+    assert row["price_max"] == 1100
+    assert row["price_min_days_before"] == 3   # nejlevnější 25. 11., odlet 28. 11.
+    assert row["price_changes"] == 2           # 900 -> 700 -> 1100
+    assert row["price_czk"] == 1100            # samotný let zůstal
+    assert count(conn, "price_history") == 0   # detailní historie smazaná
+
+
+def test_cleanup_keeps_future_flights():
+    conn = db.connect(":memory:")
+    db.save_deals(conn, [ryanair_deal(dep_date=date(2026, 12, 20))], CFG)
+    db.cleanup_history(conn, "2026-12-06", CFG)
+    assert count(conn, "price_history") == 1
+
+
+def test_old_database_gets_new_columns(tmp_path):
+    # databáze z kroku 3 (bez sloupců souhrnu) -> connect je doplní a data zůstanou
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute("""CREATE TABLE deals (id INTEGER PRIMARY KEY, origin TEXT NOT NULL, destination TEXT NOT NULL,
+                   dep_date TEXT NOT NULL, dep_time TEXT, airline TEXT, flight_number TEXT,
+                   price_czk INTEGER NOT NULL, avg_price_czk INTEGER, discount_pct INTEGER,
+                   source TEXT NOT NULL, booking_url TEXT, destination_name TEXT, country TEXT,
+                   stops INTEGER, flight_duration_min INTEGER, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL)""")
+    old.execute("""INSERT INTO deals (origin, destination, dep_date, price_czk, source, first_seen, last_seen)
+                   VALUES ('PRG', 'BCN', '2026-11-28', 709, 'ryanair', 'x', 'x')""")
+    old.commit()
+    old.close()
+
+    conn = db.connect(path)
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(deals)")]
+    assert "price_min" in columns
+    assert "price_min_days_before" in columns
     assert count(conn, "deals") == 1

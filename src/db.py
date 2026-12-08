@@ -1,11 +1,14 @@
 """SQLite databáze: ukládání letů, historie cen a běhů zdrojů.
 
 Tabulky:
-  deals          1 řádek = 1 let (aktuální cena, kdy jsme ho viděli poprvé/naposledy)
-  price_history  ceny v čase – při změně ceny + 1× denně (nikdy nemazat, počítá se z ní obvyklá cena)
+  deals          1 řádek = 1 let (aktuální cena, kdy jsme ho viděli poprvé/naposledy, souhrn historie)
+  price_history  ceny v čase – při změně ceny + 1× denně. 7 dní po odletu se shrne a smaže.
   runs           každý běh zdroje – podle toho poznáme, že deal "už neplatí"
+  route_daily    souhrn trasy za den (medián, min, max) – z toho se počítá obvyklá cena
 """
 import sqlite3
+import statistics
+from datetime import date, timedelta
 from pathlib import Path
 
 # SQL příkazy pro vytvoření tabulek. "IF NOT EXISTS" = když už tabulka je, nic se nestane.
@@ -49,7 +52,31 @@ CREATE TABLE IF NOT EXISTS runs (
     deals_count INTEGER NOT NULL,
     ok          INTEGER NOT NULL      -- 1 = přišla data, 0 = zdroj spadl nebo nic nevrátil
 );
+
+-- souhrn trasy za den: z toho se počítá obvyklá cena (zůstává navždy, je malý)
+CREATE TABLE IF NOT EXISTS route_daily (
+    origin                TEXT NOT NULL,
+    destination           TEXT NOT NULL,
+    day                   TEXT NOT NULL,   -- '2026-11-24' (den, kdy jsme ceny viděli, UTC)
+    median_czk            INTEGER,         -- medián cen viděných 8+ dní před odletem (NULL = žádné)
+    lastminute_median_czk INTEGER,         -- medián cen viděných 0–7 dní před odletem
+    min_czk               INTEGER NOT NULL,
+    max_czk               INTEGER NOT NULL,
+    count                 INTEGER NOT NULL,  -- z kolika cen se počítalo
+    PRIMARY KEY (origin, destination, day)   -- 1 trasa = 1 řádek za den
+);
 """
+
+# Sloupce se souhrnem letu (zapíšou se, než se smaže jeho detailní historie).
+# Přidávají se zvlášť přes ALTER TABLE, protože u už existující databáze
+# "CREATE TABLE IF NOT EXISTS" nic nezmění (tabulka deals už je) -> tzv. migrace.
+SUMMARY_COLUMNS = {
+    "price_first": "INTEGER",            # první cena, kterou jsme viděli
+    "price_min": "INTEGER",
+    "price_max": "INTEGER",
+    "price_min_days_before": "INTEGER",  # kolik dní před odletem byl let nejlevnější
+    "price_changes": "INTEGER",          # kolikrát se cena změnila
+}
 
 
 def connect(path):
@@ -61,6 +88,13 @@ def connect(path):
     conn.row_factory = sqlite3.Row             # řádky jde číst podle jména: row["price_czk"]
     conn.execute("PRAGMA foreign_keys = ON")   # SQLite cizí klíče hlídá, jen když se mu to řekne
     conn.executescript(SCHEMA)
+
+    # migrace: chybějící sloupce souhrnu doplnit (stará DB je nemá, nová taky ne -> přidají se)
+    existing_columns = [row["name"] for row in conn.execute("PRAGMA table_info(deals)")]
+    for column in SUMMARY_COLUMNS:
+        if column not in existing_columns:
+            conn.execute(f"ALTER TABLE deals ADD COLUMN {column} {SUMMARY_COLUMNS[column]}")
+    conn.commit()
     return conn
 
 
@@ -199,3 +233,103 @@ def save_run(conn, source, started_at, deals_count, ok):
         (source, started_at, deals_count, 1 if ok else 0),
     )
     conn.commit()
+
+
+def update_route_daily(conn, today, cfg):
+    """Spočítá souhrn tras (medián, min, max…) za dnešek a za dny, které souhrn ještě nemají.
+    today = '2026-11-24'. Starší dny se nepřepočítávají – jejich detailní historie už může být smazaná."""
+    min_days_before = cfg["baseline"]["min_days_before"]
+
+    days_in_history = [row[0] for row in conn.execute(
+        "SELECT DISTINCT substr(seen_at, 1, 10) FROM price_history")]
+    days_done = [row[0] for row in conn.execute("SELECT DISTINCT day FROM route_daily")]
+
+    for day in days_in_history:
+        if day != today and day in days_done:
+            continue  # hotový starší den
+
+        # všechny ceny viděné ten den + trasa a datum odletu letu
+        rows = conn.execute(
+            """SELECT d.origin, d.destination, d.dep_date, h.price_czk
+               FROM price_history h JOIN deals d ON d.id = h.deal_id
+               WHERE substr(h.seen_at, 1, 10) = ?""",
+            (day,),
+        ).fetchall()
+
+        # roztřídit ceny podle trasy: {(origin, destination): {"normal": [...], "lastminute": [...]}}
+        routes = {}
+        for row in rows:
+            key = (row["origin"], row["destination"])
+            if key not in routes:
+                routes[key] = {"normal": [], "lastminute": []}
+            days_before = (date.fromisoformat(row["dep_date"]) - date.fromisoformat(day)).days
+            if days_before >= min_days_before:
+                routes[key]["normal"].append(row["price_czk"])
+            else:
+                routes[key]["lastminute"].append(row["price_czk"])
+
+        for (origin, destination), prices in routes.items():
+            all_prices = prices["normal"] + prices["lastminute"]
+            median_normal = None
+            if prices["normal"]:
+                median_normal = round(statistics.median(prices["normal"]))
+            median_lastminute = None
+            if prices["lastminute"]:
+                median_lastminute = round(statistics.median(prices["lastminute"]))
+            # UPSERT: když řádek trasy pro ten den už je, přepíše se (ON CONFLICT ... DO UPDATE)
+            conn.execute(
+                """INSERT INTO route_daily (origin, destination, day, median_czk, lastminute_median_czk,
+                                            min_czk, max_czk, count)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT (origin, destination, day) DO UPDATE SET
+                       median_czk = excluded.median_czk,
+                       lastminute_median_czk = excluded.lastminute_median_czk,
+                       min_czk = excluded.min_czk,
+                       max_czk = excluded.max_czk,
+                       count = excluded.count""",
+                (origin, destination, day, median_normal, median_lastminute,
+                 min(all_prices), max(all_prices), len(all_prices)),
+            )
+    conn.commit()
+
+
+def cleanup_history(conn, today, cfg):
+    """Lety, které odletěly před víc než 7 dny: shrne jejich historii do sloupců v deals
+    (první/min/max cena, kdy byl nejlevnější, počet změn) a detailní historii smaže.
+    Vrací počet shrnutých letů."""
+    keep_days = cfg["baseline"]["history_keep_days_after_departure"]
+    last_day = (date.fromisoformat(today) - timedelta(days=keep_days)).isoformat()
+
+    deal_ids = [row[0] for row in conn.execute(
+        """SELECT DISTINCT h.deal_id FROM price_history h JOIN deals d ON d.id = h.deal_id
+           WHERE d.dep_date < ?""",
+        (last_day,),
+    )]
+
+    for deal_id in deal_ids:
+        dep_date = conn.execute("SELECT dep_date FROM deals WHERE id = ?", (deal_id,)).fetchone()[0]
+        history = conn.execute(
+            "SELECT price_czk, seen_at FROM price_history WHERE deal_id = ? ORDER BY id", (deal_id,)
+        ).fetchall()
+        prices = [row["price_czk"] for row in history]
+
+        # kdy byl let poprvé nejlevnější -> kolik dní před odletem
+        cheapest = min(prices)
+        cheapest_row = history[prices.index(cheapest)]
+        days_before = (date.fromisoformat(dep_date) - date.fromisoformat(cheapest_row["seen_at"][:10])).days
+
+        # kolikrát se cena změnila (porovnání každé ceny s předchozí)
+        changes = 0
+        for i in range(1, len(prices)):
+            if prices[i] != prices[i - 1]:
+                changes += 1
+
+        conn.execute(
+            """UPDATE deals SET price_first = ?, price_min = ?, price_max = ?,
+                   price_min_days_before = ?, price_changes = ? WHERE id = ?""",
+            (prices[0], cheapest, max(prices), days_before, changes, deal_id),
+        )
+        conn.execute("DELETE FROM price_history WHERE deal_id = ?", (deal_id,))
+
+    conn.commit()
+    return len(deal_ids)
