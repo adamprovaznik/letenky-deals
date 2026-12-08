@@ -74,6 +74,26 @@ def check_config(cfg):
         if section not in cfg:
             raise ValueError(f"config: chybí sekce '{section}'")
 
+    # 8) délka pobytu podle ceny (Krok 4b) – nepovinná sekce, když je, musí dávat smysl
+    stay = cfg.get("stay_by_price")
+    if stay is not None:
+        previous_price = 0
+        for i, rule in enumerate(stay):
+            for key in ["max_price", "min_days", "max_days"]:
+                if key not in rule:
+                    raise ValueError(f"config: ve 'stay_by_price' chybí {key}")
+            if rule["min_days"] < 1 or rule["min_days"] > rule["max_days"]:
+                raise ValueError("config: 'stay_by_price' musí mít 1 <= min_days <= max_days")
+            last = i == len(stay) - 1
+            if rule["max_price"] is None and not last:
+                raise ValueError("config: 'max_price: null' smí mít jen poslední řádek 'stay_by_price'")
+            if rule["max_price"] is not None and rule["max_price"] <= previous_price:
+                raise ValueError("config: 'stay_by_price' musí být seřazené podle max_price (od nejmenší)")
+            if rule["max_price"] is not None:
+                previous_price = rule["max_price"]
+        if stay[-1]["max_price"] is not None:
+            raise ValueError("config: poslední řádek 'stay_by_price' musí mít max_price: null")
+
 
 def print_config(cfg):
     print("Měna:", cfg["currency"])

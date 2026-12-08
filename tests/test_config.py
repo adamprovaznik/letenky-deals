@@ -93,3 +93,25 @@ def test_discount_boundaries_ok(tmp_path):
     text = VALID.replace("min_discount_pct: 50", "min_discount_pct: 0").replace(
         "min_discount_pct: 60", "min_discount_pct: 100")
     load_config(write(tmp_path, text))  # 0 a 100 % jsou ještě v pořádku → žádná chyba
+
+
+STAY = """
+stay_by_price:
+  - {max_price: 1000, min_days: 1, max_days: 3}
+  - {max_price: null, min_days: 7, max_days: 14}
+"""
+
+
+def test_stay_by_price_ok(tmp_path):
+    cfg = load_config(write(tmp_path, VALID + STAY))
+    assert cfg["stay_by_price"][-1]["max_price"] is None
+
+
+def test_stay_by_price_last_must_be_null(tmp_path):
+    with pytest.raises(ValueError, match="null"):
+        load_config(write(tmp_path, VALID + STAY.replace("max_price: null", "max_price: 5000")))
+
+
+def test_stay_by_price_min_over_max(tmp_path):
+    with pytest.raises(ValueError, match="min_days"):
+        load_config(write(tmp_path, VALID + STAY.replace("min_days: 1, max_days: 3", "min_days: 4, max_days: 3")))

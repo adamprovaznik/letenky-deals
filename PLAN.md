@@ -176,8 +176,16 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - ✔ Hotovo když: testy procházejí a skript vypíše jen „opravdové“ dealy
 - 🎓 logika, statistika (medián), UPSERT, migrace DB, testování
 
-### Krok 4b – Cesta zpět a 🔥 hity
-- Párování tam + zpět, délka pobytu podle ceny, výběr 🔥 hitů (nové stahování letů zpět)
+### Krok 4b – Cesta zpět a 🔥 hity ✅ (udělal Claude v chatu, 8. 12.)
+- `src/returns.py` (`python -m src.returns`; `--hits` = jen výpis bez internetu)
+- Cesta zpět **jen z Ryanairu** (zdarma): u nejlepších 30 dealů, 3 úseky pobytu (1–3, 4–7, 8–14 dní) = 3 dotazy na destinaci a den; stejná destinace a den se hledá jednou; znovu nejdřív po 20 h
+  - 1 dotaz vrátí nejlevnější let do každého našeho letiště v úseku → víc variant (různá letiště)
+  - tabulky `returns`, `return_searches`; po odletu tam se smažou
+- Výlet = tam + nejlevnější zpět v délce pobytu podle ceny (`stay_by_price`) + cesta na/z letiště
+- 🔥 Hit = celkem −70 %+ proti „2 × obvyklá cena tam + 2 × cesta na letiště“ (hrubý odhad – obvyklou cenu cesty zpět zatím neznáme); bez obvyklé ceny hit, když letenky tam + zpět ≤ 2 × limit za km
+- Odkazy: tam, zpět (Ryanair), a zpáteční Google Flights, když se vrací na stejné letiště
+- ⏳ Ještě ne: Wizz Air a fast-flights pro cestu zpět (nejde otestovat z Claude prostředí – blokované) → Později
+- 🎓 práce s API, testy s falešným API (FakeRyanair), řazení podle více klíčů
 
 ### Krok 5 – Web (Streamlit) lokálně
 - `app.py`: tabulka dealů řazená podle skóre, řazení podle sloupců vč. destinace/země, seskupení podle destinace, filtry, odkaz „Koupit“, stav „už neplatí“

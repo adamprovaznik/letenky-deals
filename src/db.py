@@ -5,6 +5,8 @@ Tabulky:
   price_history  ceny v čase – při změně ceny + 1× denně. 7 dní po odletu se shrne a smaže.
   runs           každý běh zdroje – podle toho poznáme, že deal "už neplatí"
   route_daily    souhrn trasy za den (medián, min, max) – z toho se počítá obvyklá cena
+  returns        lety ZPĚT z destinace na naše letiště (Krok 4b)
+  return_searches kdy jsme cestu zpět pro (destinace, den příletu, úsek pobytu) naposledy hledali
 """
 import sqlite3
 import statistics
@@ -64,6 +66,32 @@ CREATE TABLE IF NOT EXISTS route_daily (
     max_czk               INTEGER NOT NULL,
     count                 INTEGER NOT NULL,  -- z kolika cen se počítalo
     PRIMARY KEY (origin, destination, day)   -- 1 trasa = 1 řádek za den
+);
+
+-- lety ZPĚT: z destinace dealu (from_airport) na jedno z našich letišť (to_airport).
+-- Nepatří ke konkrétnímu dealu, ale k (destinace, den odletu tam) -> sdílí je dealy z různých letišť.
+CREATE TABLE IF NOT EXISTS returns (
+    id            INTEGER PRIMARY KEY,
+    from_airport  TEXT NOT NULL,   -- destinace dealu, např. 'BCN'
+    out_date      TEXT NOT NULL,   -- den letu TAM, ke kterému cestu zpět hledáme
+    to_airport    TEXT NOT NULL,   -- naše letiště, např. 'PRG' nebo 'VIE'
+    dep_date      TEXT NOT NULL,   -- den letu zpět
+    dep_time      TEXT,
+    airline       TEXT,
+    flight_number TEXT,
+    price_czk     INTEGER NOT NULL,
+    source        TEXT NOT NULL,
+    fetched_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_returns ON returns (from_airport, out_date);
+
+CREATE TABLE IF NOT EXISTS return_searches (
+    from_airport TEXT NOT NULL,
+    out_date     TEXT NOT NULL,
+    stay_from    INTEGER NOT NULL,  -- úsek pobytu ve dnech, např. 1–3
+    stay_to      INTEGER NOT NULL,
+    searched_at  TEXT NOT NULL,
+    PRIMARY KEY (from_airport, out_date, stay_from)
 );
 """
 
@@ -333,3 +361,61 @@ def cleanup_history(conn, today, cfg):
 
     conn.commit()
     return len(deal_ids)
+
+
+def save_returns(conn, from_airport, out_date, stay_from, stay_to, flights, searched_at):
+    """Uloží lety zpět pro jeden úsek pobytu (např. 1–3 dny po odletu tam).
+    Staré lety zpět z téhož úseku nejdřív smaže (nahrazují se čerstvými – cesta zpět nemá historii).
+    flights = seznam slovníků: to_airport, dep_date, dep_time, airline, flight_number, price_czk, source.
+    out_date, dep_date = text '2026-11-28'."""
+    first = (date.fromisoformat(out_date) + timedelta(days=stay_from)).isoformat()
+    last = (date.fromisoformat(out_date) + timedelta(days=stay_to)).isoformat()
+    conn.execute(
+        "DELETE FROM returns WHERE from_airport = ? AND out_date = ? AND dep_date >= ? AND dep_date <= ?",
+        (from_airport, out_date, first, last),
+    )
+    for f in flights:
+        conn.execute(
+            """INSERT INTO returns (from_airport, out_date, to_airport, dep_date, dep_time, airline,
+                                    flight_number, price_czk, source, fetched_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (from_airport, out_date, f["to_airport"], f["dep_date"], f.get("dep_time"), f.get("airline"),
+             f.get("flight_number"), f["price_czk"], f["source"], searched_at),
+        )
+    # UPSERT: zapamatovat si, kdy jsme tenhle úsek hledali
+    conn.execute(
+        """INSERT INTO return_searches (from_airport, out_date, stay_from, stay_to, searched_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (from_airport, out_date, stay_from) DO UPDATE SET
+               stay_to = excluded.stay_to, searched_at = excluded.searched_at""",
+        (from_airport, out_date, stay_from, stay_to, searched_at),
+    )
+    conn.commit()
+
+
+def last_return_search(conn, from_airport, out_date, stay_from):
+    """Kdy jsme cestu zpět pro tenhle úsek naposledy hledali (text UTC), nebo None."""
+    row = conn.execute(
+        "SELECT searched_at FROM return_searches WHERE from_airport = ? AND out_date = ? AND stay_from = ?",
+        (from_airport, out_date, stay_from),
+    ).fetchone()
+    return None if row is None else row["searched_at"]
+
+
+def get_returns(conn, from_airport, out_date, stay_min, stay_max):
+    """Lety zpět z from_airport pro let tam v den out_date, s pobytem stay_min–stay_max dní.
+    Seřazené od nejlevnějšího."""
+    first = (date.fromisoformat(out_date) + timedelta(days=stay_min)).isoformat()
+    last = (date.fromisoformat(out_date) + timedelta(days=stay_max)).isoformat()
+    return conn.execute(
+        """SELECT * FROM returns WHERE from_airport = ? AND out_date = ? AND dep_date >= ? AND dep_date <= ?
+           ORDER BY price_czk""",
+        (from_airport, out_date, first, last),
+    ).fetchall()
+
+
+def cleanup_returns(conn, today):
+    """Smaže lety zpět k letům tam, které už odletěly (nikdo je nekoupí, k ničemu nejsou)."""
+    conn.execute("DELETE FROM returns WHERE out_date < ?", (today,))
+    conn.execute("DELETE FROM return_searches WHERE out_date < ?", (today,))
+    conn.commit()

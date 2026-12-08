@@ -61,3 +61,19 @@ score:                       # body pro řazení dealů
 duplicates:
   price_tolerance_pct: 5
   price_tolerance_czk: 200
+
+stay_by_price:               # výchozí délka pobytu podle ceny letu TAM (Kč) – PLAN.md
+  - {max_price: 1000, min_days: 1, max_days: 3}    # velmi levné -> prodloužený víkend
+  - {max_price: 3000, min_days: 5, max_days: 8}    # střední -> kolem týdne
+  - {max_price: null, min_days: 7, max_days: 14}   # dražší -> týden a víc (null = bez horní hranice)
+
+returns:                     # hledání cesty zpět (Ryanair, zdarma)
+  enabled: true
+  max_deals: 30              # cestu zpět hledat jen u nejlepších N dealů (podle skóre)
+  stay_chunks: [[1, 3], [4, 7], [8, 14]]   # úseky pobytu ve dnech; 1 úsek = 1 dotaz na Ryanair
+  refresh_hours: 20          # stejný úsek znovu hledat nejdřív po tolika hodinách
+  pause_seconds: [1, 3]
+
+hits:                        # 🔥 hity = celý výlet tam + zpět výrazně pod obvyklou cenou
+  min_discount_pct: 70
+  max_hits: 10
