@@ -211,19 +211,18 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - SerpApi vyčerpáno → `notices` (1× za měsíc) → přijde v nejbližším e-mailu, zbytek appky jede dál
 - Zbývá Adam: vytvořit heslo aplikace v Google účtu (vyžaduje dvoufázové ověření) a otestovat `python -m src.notify`
 
-### Krok 6 – (původní zadání)
-- `src/notify.py`: denní souhrn přes Gmail (jen nové / zlevněné dealy)
-- ✔ Hotovo když: přijde testovací e-mail
-- 🎓 SMTP, HTML e-mail, bezpečné heslo
-
-### Krok 7 – GitHub + automatizace
-- Repo na GitHubu, Secrets, `.github/workflows/` (SerpApi denně, Ryanair každé 4 h, e-mail ráno)
+### Krok 7 – GitHub + automatizace ✅ kód / ⏳ nasazení dělá Adam (návod: NASAZENI.md)
+- `.github/workflows/fetch.yml`: 8:00 Praha = full (SerpApi + Ryanair + cesta zpět + e-mail); 11, 14, 17, 20, 23, 2 h = free (Ryanair + cesta zpět). Cron je v UTC → v létě o hodinu později. Ruční spuštění tlačítkem.
+- **Databáze ve větvi `data`** (rozhodnuto 8. 12.): 1 soubor `deals.db`, 1 commit, přepisuje se `--force` → historie repa neroste. Běhy se nikdy nepřekrývají (`concurrency`).
+- `.github/workflows/tests.yml`: testy při každém pushi
+- Zkontrolováno nástrojem actionlint (bez chyb). Naostro nespuštěno (z Claude prostředí nejde).
+- ⚠️ Minuty: Ryanair (11 letišť × 9 dotazů s pauzou) + cesta zpět ≈ 4–8 min/běh × 7 běhů → u **soukromého** repa může přetéct 2 000 min/měsíc. **Doporučení: veřejné repo** (bez limitu). Jinak zmenšit `pause_seconds` nebo počet letišť.
 - Ověřit, jestli Ryanair funguje z GitHub serverů (jinak Ryanair z notebooku)
-- ✔ Hotovo když: Action sama proběhne a commitne DB
-- 🎓 GitHub Actions, cron, CI
+- ✔ Hotovo když: Action sama proběhne a ve větvi `data` je `deals.db`
+- 🎓 GitHub Actions, cron, CI, Secrets
 
-### Krok 8 – Web online
-- Streamlit Community Cloud napojit na repo
+### Krok 8 – Web online ⏳ (dělá Adam, návod: NASAZENI.md)
+- Streamlit Community Cloud → repo → `app.py`; v Secrets `DB_URL = "https://raw.githubusercontent.com/<uživatel>/<repo>/data/deals.db"` (funguje u veřejného repa)
 - ✔ Hotovo když: web běží na veřejné adrese a ukazuje čerstvá data
 - 🎓 deployment
 
@@ -231,6 +230,9 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - Hlídání zdraví scraperů obecně (e-mail, když jakýkoliv zdroj padá několik běhů po sobě)
 - Odhad ceny se zavazadlem, štítek ⚠️ u nepraktických časů (brzy ráno / pozdě v noci)
 - Export do kalendáře (.ics) – nepovinné
-- Wizz Air i pro hledání dealů, ladění prahů podle reálných dat, graf ceny trasy, charterová místa (Exim/Fischer, Čedok)
+- Wizz Air i pro hledání dealů, ladění prahů podle reálných dat, charterová místa (Exim/Fischer, Čedok)
+- Cesta zpět i z Wizz Air a fast-flights (zatím jen Ryanair – Claude v chatu nemohl otestovat, servery blokované)
+- Obvyklá cena cesty zpět (zatím se u hitů předpokládá stejná jako tam)
+- SerpApi „hotové zpáteční dealy“ z PRG a SerpApi Calendar jako záloha cesty zpět (zatím neudělané)
 - **Ryanair cenový kalendář 1× denně** (1 dotaz = ceny na měsíc pro 1 trasu, ~390 dotazů/den) → obvyklá cena i pro odlety 8–60 dní. `ryanair-py` to neumí, endpoint ověřit lokálně. Ukládat do `route_daily.median_czk`.
 - Ochrana obvyklé ceny proti dlouhé akci na celé trase (nepočítat ceny označené jako deal) – až podle dat
