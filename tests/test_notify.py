@@ -1,5 +1,3 @@
-from datetime import date
-
 from src import db, notify
 from tests.test_returns import CFG, RUN1, TODAY, back, google_deal, setup
 

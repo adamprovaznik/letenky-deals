@@ -61,7 +61,7 @@ def return_url(row):
 
 # ---------- stažení cest zpět ----------
 
-def searches_needed(found, cfg, now):
+def searches_needed(found, cfg):
     """Které úseky (destinace, den tam, úsek pobytu) se mají hledat. Bere nejlepších max_deals dealů,
     stejnou destinaci a den hledá jen jednou (deal z PRG i VIE do BCN ve stejný den = 1 hledání).
     Vrací seznam (from_airport, out_date, stay_from, stay_to)."""
@@ -122,7 +122,7 @@ def fetch_returns(conn, cfg, today, api=None, now=None):
     queries = 0
     saved = 0
     errors = 0
-    for from_airport, out_date, stay_from, stay_to in searches_needed(found, cfg, now):
+    for from_airport, out_date, stay_from, stay_to in searches_needed(found, cfg):
         last = db.last_return_search(conn, from_airport, out_date, stay_from)
         if is_fresh(last, now, settings["refresh_hours"]):
             continue
