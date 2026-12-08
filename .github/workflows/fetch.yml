@@ -1,0 +1,112 @@
+# Automatické stahování dealů. Běží na serverech GitHubu podle rozvrhu (cron je v UTC!).
+#
+# Praha v zimě = UTC+1, v létě = UTC+2 -> v létě poběží vše o hodinu později. Nevadí.
+#   07:00 UTC = 8:00 Praha  -> "full": SerpApi + Ryanair + cesta zpět + e-mail
+#   ostatní                 -> "free": jen Ryanair + cesta zpět (zdarma)
+#     22, 01, 10, 13, 16, 19 UTC = 23, 2, 11, 14, 17, 20 h Praha
+#
+# Databáze se drží ve zvláštní větvi "data" (1 soubor deals.db, 1 commit – přepisuje se),
+# ať historie hlavní větve neroste s každým během.
+#
+# Potřebné Secrets (Settings -> Secrets and variables -> Actions):
+#   SERPAPI_KEY, GMAIL_USER, GMAIL_APP_PASSWORD, EMAIL_TO, (nepovinně) FAVORITES
+name: Stahování dealů
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+    - cron: "0 1,10,13,16,19,22 * * *"
+  workflow_dispatch:          # ruční spuštění tlačítkem "Run workflow"
+    inputs:
+      mode:
+        description: "free = jen Ryanair, full = + SerpApi a e-mail"
+        type: choice
+        options: [free, full]
+        default: free
+
+permissions:
+  contents: write             # kvůli zápisu databáze do větve data
+
+concurrency:
+  group: letenky-data         # nikdy dva běhy najednou (přepisovaly by si databázi)
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Instalace knihoven
+        run: pip install -r requirements.txt
+
+      - name: Načíst databázi z větve data
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin data; then
+            git show origin/data:deals.db > data/deals.db
+            echo "Databáze načtena ($(du -h data/deals.db | cut -f1))"
+          else
+            echo "Větev data zatím neexistuje -> začínám s prázdnou databází"
+          fi
+
+      - name: Režim běhu
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 7 * * *" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=free" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stáhnout dealy
+        env:
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+        run: |
+          if [ "${{ steps.mode.outputs.mode }}" = "full" ]; then
+            python -m src.fetch
+          else
+            python -m src.fetch ryanair
+          fi
+
+      - name: Cesta zpět (Ryanair)
+        continue-on-error: true     # když Ryanair spadne, databázi stejně uložíme
+        env:
+          FAVORITES: ${{ secrets.FAVORITES }}
+        run: python -m src.returns
+
+      - name: E-mail
+        if: steps.mode.outputs.mode == 'full'
+        continue-on-error: true
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          FAVORITES: ${{ secrets.FAVORITES }}
+        run: python -m src.notify
+
+      - name: Uložit databázi do větve data
+        if: always() && hashFiles('data/deals.db') != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tmp=$(mktemp -d)
+          cp data/deals.db "$tmp/"
+          cd "$tmp"
+          git init -q
+          git checkout -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deals.db
+          git commit -q -m "Data $(date -u +%Y-%m-%dT%H:%MZ)"
+          # --force = větev má vždy jen 1 commit (stará verze databáze se zahodí)
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+          echo "Databáze uložena do větve data"
