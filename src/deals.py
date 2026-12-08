@@ -46,8 +46,9 @@ def get_favorites(cfg):
     return favorites
 
 
-def find_deals(conn, cfg, today):
-    """Vrátí seznam dealů (slovníky) seřazený podle skóre, nejlepší první. today = '2026-11-24'."""
+def find_deals(conn, cfg, today, include_expired=False):
+    """Vrátí seznam dealů (slovníky) seřazený podle skóre, nejlepší první. today = '2026-11-24'.
+    include_expired=True: i lety, které poslední běh zdroje už neviděl (web je ukáže jako "už neplatí")."""
     load_airports()  # tabulka letišť se souřadnicemi (z knihovny ryanair-py)
     bands = cfg["deal_bands"]
     max_days = bands[-1]["max_days"]
@@ -68,7 +69,8 @@ def find_deals(conn, cfg, today):
     found = []
     for row in rows:
         # 1) platí ještě?
-        if row["source"] not in last_ok_run or row["last_seen"] < last_ok_run[row["source"]]:
+        expired = row["source"] not in last_ok_run or row["last_seen"] < last_ok_run[row["source"]]
+        if expired and not include_expired:
             continue
 
         # 2) pásmo podle dnů do odletu
@@ -147,6 +149,7 @@ def find_deals(conn, cfg, today):
             "by_limit": by_limit and not by_discount,
             "extreme": discount is not None and discount >= cfg["deals"]["extreme_discount_pct"],
             "transfer": transfer,
+            "expired": expired,
             "favorite": is_favorite,
             "favorite_bonus": bonus,
             "score": round(score),
