@@ -38,7 +38,25 @@ deal_bands:            # pásma podle dnů do odletu, od nejbližšího
   - name: později
     max_days: 60
     min_discount_pct: 70
-    absolute_max_czk: 500  # nebo deal, když je cena pod touto hranicí
+
+deals:
+  # Deal i bez znalosti slevy, když je cena pod "vzdálenost × tohle" (ve všech pásmech).
+  # 0,22 Kč/km: Málaga (2 200 km) pod 484 Kč, Tenerife (3 350 km) pod 736 Kč.
+  absolute_max_czk_per_km: 0.22
+  extreme_discount_pct: 90   # 🚨 od této slevy "kup rychle, může to být chybová cena"
+
+baseline:                    # obvyklá cena trasy
+  days: 60                   # z denních mediánů trasy za posledních 60 dní
+  min_days_with_data: 5      # méně dní s daty -> obvyklá cena neznámá
+  min_days_before: 8         # do obvyklé ceny jen ceny viděné 8+ dní před odletem
+  history_keep_days_after_departure: 7   # pak se historie letu shrne a smaže
+
+score:                       # body pro řazení dealů
+  discount_pct: 3            # za každé % slevy
+  saved_per_100_czk: 2       # za každých ušetřených 100 Kč (po odečtení cesty na letiště)
+  proximity_max: 40          # odlet dnes = 40 bodů, klesá k 0 při 60 dnech
+  direct: 10                 # přímý let
+  new_today: 10              # deal se objevil dnes
 
 duplicates:
   price_tolerance_pct: 5

@@ -11,6 +11,9 @@ deal_bands:
   - {name: last-minute, max_days: 3, min_discount_pct: 50}
   - {name: brzy, max_days: 7, min_discount_pct: 60}
 duplicates: {price_tolerance_pct: 5, price_tolerance_czk: 200}
+deals: {absolute_max_czk_per_km: 0.22, extreme_discount_pct: 90}
+baseline: {days: 60, min_days_with_data: 5, min_days_before: 8, history_keep_days_after_departure: 7}
+score: {discount_pct: 3, saved_per_100_czk: 2, proximity_max: 40, direct: 10, new_today: 10}
 """
 
 
@@ -78,6 +81,7 @@ BANDS = """deal_bands:
     (BANDS, "", "deal_bands"),
     ("{name: brzy, max_days: 7, min_discount_pct: 60}", "{name: brzy, max_days: 7}", "min_discount_pct"),
     ("duplicates: {price_tolerance_pct: 5, price_tolerance_czk: 200}", "", "duplicates"),
+    ("score: {", "skore: {", "score"),
 ])
 def test_invalid_config(tmp_path, old, new, error):
     assert old in VALID  # pojistka: kdyby se VALID změnil, replace by tiše nic neudělal

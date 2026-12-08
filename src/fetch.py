@@ -59,6 +59,13 @@ def main():
     new, updated = db.save_deals(conn, all_deals, cfg)
     print(f"\nDo DB: nových {new}, aktualizovaných {updated}")
 
+    # souhrn tras za dnešek (z toho se počítá obvyklá cena) a úklid historie odletěných letů
+    today = datetime.now(timezone.utc).date().isoformat()
+    db.update_route_daily(conn, today, cfg)
+    cleaned = db.cleanup_history(conn, today, cfg)
+    if cleaned > 0:
+        print(f"Historie {cleaned} odletěných letů shrnuta a smazána")
+
     # seřadit od nejlevnějšího (key = podle čeho se řadí)
     all_deals.sort(key=lambda deal: deal.price_czk)
 
@@ -80,8 +87,11 @@ def main():
     # velikost databáze, ať je vidět, jak roste
     deals_count = conn.execute("SELECT COUNT(*) FROM deals").fetchone()[0]
     history_count = conn.execute("SELECT COUNT(*) FROM price_history").fetchone()[0]
+    daily_count = conn.execute("SELECT COUNT(*) FROM route_daily").fetchone()[0]
     size_mb = DB_PATH.stat().st_size / 1024 / 1024
-    print(f"\nDB {DB_PATH.name}: {size_mb:.1f} MB · {deals_count} letů · {history_count} cen v historii")
+    print(f"\nDB {DB_PATH.name}: {size_mb:.1f} MB · {deals_count} letů · {history_count} cen v historii"
+          f" · {daily_count} denních souhrnů tras")
+    print("Dealy: python -m src.deals")
     conn.close()
 
 

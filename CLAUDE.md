@@ -67,11 +67,12 @@ letenky-deals/
 SQLite tabulka `fares`:
 - všechny sloupce výše
 - index na (origin, destination, dep_date), (fetched_at)
-- NIKDY nemazat historii, je to základ pro „obvyklou cenu“
+- Historii nemazat bez shrnutí. Platí (24. 11. 2026): detail ceny letu (`price_history`) se 7 dní po odletu shrne do `deals` a smaže; souhrny tras (`route_daily`) se nemažou nikdy. Viz PLAN.md Krok 4a.
 
 Tabulka `alerts_sent` (origin, destination, dep_datetime, price) → neposílat stejný deal dvakrát.
 
 ## Detekce dealu
+⚠️ Aktuální pravidla (obvyklá cena z `route_daily`, limit 0,22 Kč/km) jsou v PLAN.md – text níže je starší návrh.
 - `baseline` trasy = medián cen (origin, destination) z posledních 30–60 dní, všechny odlety. Min. 10 záznamů, jinak baseline neznámá.
 - Deal když platí aspoň jedno:
   - `price_czk <= baseline * (1 - discount_threshold)` (default 0,5 = sleva 50 %+)

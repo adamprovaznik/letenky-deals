@@ -69,6 +69,11 @@ def check_config(cfg):
         if key not in dup:
             raise ValueError(f"config: v 'duplicates' chybí {key}")
 
+    # 7) nastavení dealů, obvyklé ceny a skóre – sekce musí existovat
+    for section in ["deals", "baseline", "score"]:
+        if section not in cfg:
+            raise ValueError(f"config: chybí sekce '{section}'")
+
 
 def print_config(cfg):
     print("Měna:", cfg["currency"])
@@ -90,9 +95,8 @@ def print_config(cfg):
     print("\nPásma dealů:")
     for band in cfg["deal_bands"]:
         line = f"  {band['name']}: do {band['max_days']} dní -> sleva {band['min_discount_pct']} %+"
-        if "absolute_max_czk" in band:
-            line += f" nebo pod {band['absolute_max_czk']} Kč"
         print(line)
+    print(f"  ve všech pásmech také: cena pod {cfg['deals']['absolute_max_czk_per_km']} Kč/km")
 
     dup = cfg["duplicates"]
     print(f"\nDuplikáty: tolerance min({dup['price_tolerance_pct']} %, {dup['price_tolerance_czk']} Kč)")
