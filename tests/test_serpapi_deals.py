@@ -96,6 +96,7 @@ def test_limit_reached_skips_search(monkeypatch):
     calls = fake_serpapi(monkeypatch, used=245)
     assert serpapi_deals.fetch(CFG) == []
     assert calls == [serpapi_deals.ACCOUNT_URL]  # jen dotaz na účet, žádné hledání
+    assert serpapi_deals.last_status == "limit"   # fetch.py podle toho pošle upozornění e-mailem
 
 
 def test_limit_over_skips_search(monkeypatch):
@@ -107,6 +108,7 @@ def test_limit_over_skips_search(monkeypatch):
 def test_only_remaining_searches_are_used(monkeypatch):
     calls = fake_serpapi(monkeypatch, used=243, search_answer=load_fixture())
     deals = serpapi_deals.fetch(CFG)
+    assert serpapi_deals.last_status == "ok"
     searches = [url for url in calls if url == serpapi_deals.SEARCH_URL]
     assert len(searches) == 2  # zbývají 2 hledání -> jen 2 letiště ze 6
     assert len(deals) == 60    # 2 × 30 dealů z fixture

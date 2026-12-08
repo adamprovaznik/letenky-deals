@@ -203,7 +203,15 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - ✔ Hotovo když: `streamlit run app.py` ukáže dealy z DB
 - 🎓 Streamlit, pandas, UI
 
-### Krok 6 – E-mail
+### Krok 6 – E-mail ✅ (Claude v chatu, 8. 12.)
+- `src/notify.py` (`python -m src.notify`, `--dry-run` = jen náhled do `data/email_preview.html`)
+- Gmail přes SMTP SSL, `.env`/Secrets: `GMAIL_USER`, `GMAIL_APP_PASSWORD` (heslo aplikace), `EMAIL_TO`
+- Obsah: ⚠️ upozornění → 🔥 hity → 🚨 extrémní → nové dealy (max 30), u každého odkazy Koupit tam/zpět
+- Každá položka jen 1× (`alerts_sent`), znovu jen když zlevní; bez novinek e-mail neodejde
+- SerpApi vyčerpáno → `notices` (1× za měsíc) → přijde v nejbližším e-mailu, zbytek appky jede dál
+- Zbývá Adam: vytvořit heslo aplikace v Google účtu (vyžaduje dvoufázové ověření) a otestovat `python -m src.notify`
+
+### Krok 6 – (původní zadání)
 - `src/notify.py`: denní souhrn přes Gmail (jen nové / zlevněné dealy)
 - ✔ Hotovo když: přijde testovací e-mail
 - 🎓 SMTP, HTML e-mail, bezpečné heslo

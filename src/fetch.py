@@ -48,6 +48,12 @@ def main():
             db.save_run(conn, name, started, 0, ok=False)
             continue
 
+        # SerpApi vyčerpaný -> upozornění do e-mailu (1× za měsíc)
+        if name == "serpapi" and serpapi_deals.last_status == "limit":
+            db.add_notice(conn, "serpapi_limit", started[:7],
+                          "SerpApi: vyčerpaný měsíční limit hledání. Appka jede dál jen na zdarma "
+                          "zdrojích (Ryanair) do začátku dalšího měsíce.", started)
+
         # 0 dealů = zdroj se přeskočil (limit SerpApi) nebo nic nevrátil -> běh neplatí jako úspěšný,
         # jinak by všechny jeho dřívější dealy vypadaly, že "už neplatí"
         db.save_run(conn, name, started, len(deals), ok=len(deals) > 0)

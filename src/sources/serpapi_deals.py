@@ -10,17 +10,24 @@ from dotenv import load_dotenv
 
 from src.models import Deal
 
+# Jak dopadl poslední fetch: "ok", "limit" (vyčerpaný limit), "no_key", "error".
+# fetch.py podle "limit" zapíše upozornění, které pak přijde e-mailem.
+last_status = "ok"
+
 SEARCH_URL = "https://serpapi.com/search"
 ACCOUNT_URL = "https://serpapi.com/account"  # stav účtu, do limitu se nepočítá
 
 
 def fetch(cfg):
+    global last_status
     settings = cfg["sources"]["serpapi"]
+    last_status = "error"
 
     load_dotenv()  # načte .env do proměnných prostředí
     api_key = os.getenv("SERPAPI_KEY")
     if not api_key:
         print("SerpApi: chybí SERPAPI_KEY v .env -> přeskakuju")
+        last_status = "no_key"
         return []
 
     # 1) kolik hledání už tento měsíc proběhlo
@@ -42,6 +49,7 @@ def fetch(cfg):
     print(f"SerpApi: tento měsíc použito {used} hledání, do stopky zbývá {max(remaining, 0)}")
     if remaining <= 0:
         print("SerpApi: limit vyčerpaný -> přeskakuju (ostatní zdroje jedou dál)")
+        last_status = "limit"
         return []
 
     # 2) hledání: 1 dotaz = 1 letiště. Když zbývá míň hledání než letišť, vezmou se jen první.
@@ -72,6 +80,7 @@ def fetch(cfg):
         new_deals = parse_deals(data, fetched_at)
         print(f"SerpApi {airport}: {len(new_deals)} dealů")
         deals += new_deals
+    last_status = "ok"
     return deals
 
 
