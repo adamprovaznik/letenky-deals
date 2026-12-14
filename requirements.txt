@@ -1,7 +1,6 @@
-requests
-python-dotenv
-ryanair-py
-pyyaml
+# Všechno: stahování (requirements-fetch.txt) + testy + web.
+# Streamlit Cloud instaluje tenhle soubor.
+-r requirements-fetch.txt
 pytest
 streamlit>=1.50
 pandas

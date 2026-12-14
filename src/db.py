@@ -282,6 +282,19 @@ def save_run(conn, source, started_at, deals_count, ok):
     conn.commit()
 
 
+def last_runs_failed(conn, source, count):
+    """True, když posledních `count` běhů zdroje nic nestáhlo (ok = 0). Méně běhů v DB -> False."""
+    rows = conn.execute(
+        "SELECT ok FROM runs WHERE source = ? ORDER BY started_at DESC LIMIT ?", (source, count)
+    ).fetchall()
+    if len(rows) < count:
+        return False
+    for r in rows:
+        if r["ok"]:
+            return False
+    return True
+
+
 def update_route_daily(conn, today, cfg):
     """Spočítá souhrn tras (medián, min, max…) za dnešek a za dny, které souhrn ještě nemají.
     today = '2026-11-24'. Starší dny se nepřepočítávají – jejich detailní historie už může být smazaná."""

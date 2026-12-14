@@ -209,6 +209,18 @@ def test_save_run():
     assert [tuple(r) for r in rows] == [("ryanair", 960, 1), ("serpapi", 0, 0)]
 
 
+def test_last_runs_failed():
+    conn = db.connect(":memory:")
+    db.save_run(conn, "ryanair", "2026-11-24T07:00:00+00:00", 960, ok=True)
+    db.save_run(conn, "ryanair", "2026-11-24T11:00:00+00:00", 0, ok=False)
+    db.save_run(conn, "ryanair", "2026-11-24T15:00:00+00:00", 0, ok=False)
+    assert not db.last_runs_failed(conn, "ryanair", 3)    # 3. od konce byl ok
+    db.save_run(conn, "ryanair", "2026-11-24T19:00:00+00:00", 0, ok=False)
+    assert db.last_runs_failed(conn, "ryanair", 3)        # 3 chyby po sobě
+    db.save_run(conn, "serpapi", "2026-11-24T07:00:00+00:00", 0, ok=False)
+    assert not db.last_runs_failed(conn, "serpapi", 3)    # jen 1 běh -> ještě nehlásit
+
+
 def test_db_file_is_created(tmp_path):
     path = tmp_path / "data" / "deals.db"   # složka data/ ještě neexistuje
     conn = db.connect(path)
