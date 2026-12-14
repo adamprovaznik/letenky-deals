@@ -104,9 +104,9 @@ Postup: malé kroky, každý krok = funguje + commit do gitu. U každého kroku 
 - **SerpApi došel limit** → poslat 1 e-mail („SerpApi vyčerpáno, jedu jen na zdarma zdrojích do <datum obnovy>“). **Zbytek appky běží dál** bez SerpApi (Ryanair, Wizz, fast-flights, web, e-maily). Každý zdroj izolovaný: pád jednoho nesmí shodit ostatní.
 
 ### Kde to běží (vše zdarma)
-- **GitHub Actions**: spouští skripty podle rozvrhu (SerpApi 1× denně ráno, zdarma zdroje každé 3 h v 8, 11, 14, 17, 20, 23 a 2 h = 7× denně).
+- **GitHub Actions**: spouští skripty podle rozvrhu **4× denně** (8:17 full = SerpApi + Ryanair + e-mail; 12:17, 16:17, 20:17 free = jen Ryanair, e-mail jen při 🚨). Změněno 15. 12. z 7× na 4× (pravidlo CLAUDE.md „3–4× denně“, šetří Ryanair i minuty).
   - ⚠️ Cron v GitHubu je v **UTC** → Praha v zimě UTC+1, v létě UTC+2. Převést (nebo hlídat čas ve skriptu).
-  - ⚠️ Minuty: 2 000 min/měsíc **pro celý účet** (všechna soukromá repa dohromady). Veřejná repa = zdarma bez limitu. Odhad: 7 běhů × ~4 min × 30 ≈ 840 min (+ SerpApi a e-mail ≈ 100). Při veřejném repu bez limitu.
+  - ⚠️ Minuty: 2 000 min/měsíc **pro celý účet** (všechna soukromá repa dohromady). Veřejná repa = zdarma bez limitu. Odhad: 4 běhy × ~4–6 min × 30 ≈ 500–700 min → vejde se i do soukromého repa. Při veřejném repu bez limitu.
   - Mezi dotazy na aerolinky pauzy 1–3 s, ať nás nezablokují.
 - **Databáze**: SQLite soubor v repozitáři (Action ho po běhu commitne).
 - **Web**: Streamlit Community Cloud, napojený na GitHub repo. Tabulka dealů, filtry, **odkazy na konkrétní letenky**.
@@ -212,11 +212,12 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - Zbývá Adam: vytvořit heslo aplikace v Google účtu (vyžaduje dvoufázové ověření) a otestovat `python -m src.notify`
 
 ### Krok 7 – GitHub + automatizace ✅ kód / ⏳ nasazení dělá Adam (návod: NASAZENI.md)
-- `.github/workflows/fetch.yml`: 8:00 Praha = full (SerpApi + Ryanair + cesta zpět + e-mail); 11, 14, 17, 20, 23, 2 h = free (Ryanair + cesta zpět). Cron je v UTC → v létě o hodinu později. Ruční spuštění tlačítkem.
+- `.github/workflows/fetch.yml`: 8:17 Praha = full (SerpApi + Ryanair + cesta zpět + e-mail); 12:17, 16:17, 20:17 = free (Ryanair + cesta zpět, e-mail jen s novými 🚨 dealy). Cron je v UTC → v létě o hodinu později. Ruční spuštění tlačítkem.
+- Úpravy 15. 12. (Claude Code): 7 → 4 běhy denně; minuta :17 místo :00 (v celou hodinu GitHub běhy zpožďuje); fetch instaluje jen `requirements-fetch.txt` (bez streamlit/pandas); **pojistka**: když nejde stáhnout větev `data` (výpadek), běh skončí chybou místo přepsání dat prázdnou DB; upozornění e-mailem, když zdroj 3 běhy po sobě nic nestáhne (`<zdroj>_down` v `notices`).
 - **Databáze ve větvi `data`** (rozhodnuto 8. 12.): 1 soubor `deals.db`, 1 commit, přepisuje se `--force` → historie repa neroste. Běhy se nikdy nepřekrývají (`concurrency`).
 - `.github/workflows/tests.yml`: testy při každém pushi
 - Zkontrolováno nástrojem actionlint (bez chyb). Naostro nespuštěno (z Claude prostředí nejde).
-- ⚠️ Minuty: Ryanair (11 letišť × 9 dotazů s pauzou) + cesta zpět ≈ 4–8 min/běh × 7 běhů → u **soukromého** repa může přetéct 2 000 min/měsíc. **Doporučení: veřejné repo** (bez limitu). Jinak zmenšit `pause_seconds` nebo počet letišť.
+- Minuty: Ryanair (11 letišť × 9 dotazů s pauzou) + cesta zpět ≈ 4–8 min/běh × 4 běhy × 30 ≈ 500–1 000 min/měsíc → vejde se i do 2 000 min soukromého repa. Veřejné repo je bez limitu a je potřeba pro web přes `raw.githubusercontent.com`.
 - Ověřit, jestli Ryanair funguje z GitHub serverů (jinak Ryanair z notebooku)
 - ✔ Hotovo když: Action sama proběhne a ve větvi `data` je `deals.db`
 - 🎓 GitHub Actions, cron, CI, Secrets
@@ -227,7 +228,6 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 - 🎓 deployment
 
 ### Později
-- Hlídání zdraví scraperů obecně (e-mail, když jakýkoliv zdroj padá několik běhů po sobě)
 - Odhad ceny se zavazadlem, štítek ⚠️ u nepraktických časů (brzy ráno / pozdě v noci)
 - Export do kalendáře (.ics) – nepovinné
 - Wizz Air i pro hledání dealů, ladění prahů podle reálných dat, charterová místa (Exim/Fischer, Čedok)

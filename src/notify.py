@@ -11,6 +11,7 @@ Nastavení v .env (lokálně) / GitHub Secrets:
 Spuštění:
   python -m src.notify            pošle e-mail (a zapamatuje si, co odešlo)
   python -m src.notify --dry-run  jen uloží náhled do data/email_preview.html, nic neodešle
+  python -m src.notify --only-extreme  pošle jen nové 🚨 dealy (běhy přes den), jinak nic
 """
 import html
 import os
@@ -46,10 +47,13 @@ def is_new(conn, key, price):
     return row is None or price < row["price_czk"]
 
 
-def collect(conn, cfg, today):
-    """Vrátí (hity, dealy, upozornění) k odeslání – jen nové nebo zlevněné."""
-    hits = [r for r in web_data.hit_rows(conn, cfg, today) if is_new(conn, hit_key(r), r["total"])]
+def collect(conn, cfg, today, only_extreme=False):
+    """Vrátí (hity, dealy, upozornění) k odeslání – jen nové nebo zlevněné.
+    only_extreme=True (běhy přes den): jen nové 🚨 dealy, hity a upozornění počkají na ranní e-mail."""
     deals = [r for r in web_data.deal_rows(conn, cfg, today) if is_new(conn, deal_key(r), r["price"])]
+    if only_extreme:
+        return [], [r for r in deals if r["extreme"]][:MAX_DEALS], []
+    hits = [r for r in web_data.hit_rows(conn, cfg, today) if is_new(conn, hit_key(r), r["total"])]
     # 🚨 extrémní první, pak podle skóre (deal_rows už je podle skóre)
     deals.sort(key=lambda r: not r["extreme"])
     notices = [dict(n) for n in conn.execute(
@@ -173,7 +177,7 @@ def main():
     cfg = load_config()
     conn = db.connect(DB_PATH)
     now = datetime.now(timezone.utc)
-    hits, deals, notices = collect(conn, cfg, now.date().isoformat())
+    hits, deals, notices = collect(conn, cfg, now.date().isoformat(), only_extreme="--only-extreme" in sys.argv)
     if not hits and not deals and not notices:
         print("E-mail: nic nového -> neposílám")
         return

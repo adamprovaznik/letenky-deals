@@ -1,0 +1,5 @@
+# Knihovny pro stahování, dealy a e-mail (GitHub Actions je instaluje u každého běhu).
+requests
+python-dotenv
+ryanair-py
+pyyaml

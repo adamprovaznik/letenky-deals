@@ -45,18 +45,25 @@ def main():
             deals = SOURCES[name].fetch(cfg)
         except Exception as e:
             print(f"{name}: spadl ({type(e).__name__}) -> pokračuju dalším zdrojem")
-            db.save_run(conn, name, started, 0, ok=False)
-            continue
+            deals = []
 
         # SerpApi vyčerpaný -> upozornění do e-mailu (1× za měsíc)
-        if name == "serpapi" and serpapi_deals.last_status == "limit":
+        limit_reached = name == "serpapi" and serpapi_deals.last_status == "limit"
+        if limit_reached:
             db.add_notice(conn, "serpapi_limit", started[:7],
                           "SerpApi: vyčerpaný měsíční limit hledání. Appka jede dál jen na zdarma "
                           "zdrojích (Ryanair) do začátku dalšího měsíce.", started)
 
-        # 0 dealů = zdroj se přeskočil (limit SerpApi) nebo nic nevrátil -> běh neplatí jako úspěšný,
+        # 0 dealů = zdroj se přeskočil (limit SerpApi), spadl nebo nic nevrátil -> běh neplatí jako úspěšný,
         # jinak by všechny jeho dřívější dealy vypadaly, že "už neplatí"
         db.save_run(conn, name, started, len(deals), ok=len(deals) > 0)
+
+        # zdroj nic nestáhl 3 běhy po sobě -> upozornění do e-mailu (1× za den).
+        # Vyčerpaný limit SerpApi je normální stav, ten se hlásí zvlášť (výš).
+        if not limit_reached and db.last_runs_failed(conn, name, 3):
+            db.add_notice(conn, f"{name}_down", started[:10],
+                          f"{name}: posledních 3 běhů nic nestáhlo. Možná zdroj blokuje servery "
+                          "GitHubu nebo změnil API – podívej se do výpisu běhu v GitHub Actions.", started)
         print(f"{name}: celkem {len(deals)} dealů")
         all_deals += deals
 

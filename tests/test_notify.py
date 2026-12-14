@@ -48,6 +48,23 @@ def test_extreme_first_and_in_subject():
     assert notify.subject(hits, deals, notices).startswith("✈️ Letenky Deals: 🚨 1× sleva 90 %+")
 
 
+def test_only_extreme_during_day():
+    # 1 obyčejný deal (−70 %) a 1 extrémní (−93 %); přes den se pošle jen ten extrémní
+    conn = setup([google_deal(), google_deal(destination="AGP", price_czk=200, avg_price_czk=3000)])
+    hits, deals, notices = notify.collect(conn, CFG, TODAY, only_extreme=True)
+    assert hits == [] and notices == []
+    assert [r["destination"] for r in deals] == ["AGP"]
+    notify.mark_sent(conn, hits, deals, notices, RUN1.isoformat())
+    assert notify.collect(conn, CFG, TODAY, only_extreme=True)[1] == []      # podruhé nic
+    morning = notify.collect(conn, CFG, TODAY)[1]                               # ráno zbytek
+    assert [r["destination"] for r in morning] == ["BCN"]
+
+
+def test_only_extreme_nothing_to_send():
+    conn = setup([google_deal()])                                  # jen −70 % -> přes den nic
+    assert notify.collect(conn, CFG, TODAY, only_extreme=True) == ([], [], [])
+
+
 def test_send_email_without_password_fails(monkeypatch):
     monkeypatch.setattr(notify, "load_dotenv", lambda: None)
     monkeypatch.delenv("GMAIL_USER", raising=False)

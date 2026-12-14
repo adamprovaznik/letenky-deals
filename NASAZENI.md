@@ -22,7 +22,8 @@ Kód je hotový. Tohle jsou věci, které se dají udělat jen s tvými účty. 
 ## 2. GitHub repo
 1. Na github.com → **New repository** → název např. `letenky-deals`.
    - **Public** = Actions zdarma bez limitu minut (doporučeno). Klíče jsou v Secrets, nejsou vidět.
-   - Private = limit 2 000 minut/měsíc pro celý účet – může nestačit.
+   - Private = limit 2 000 minut/měsíc pro celý účet (4 běhy denně ≈ 500–1 000 min, vešlo by se), ALE web na Streamlit Cloud si pak DB přes `raw.githubusercontent.com` nestáhne → pro web je potřeba Public.
+   - V databázi nejsou osobní údaje (e-mail, oblíbené destinace jsou jen v Secrets), takže veřejná DB nevadí.
 2. Před prvním pushem zkontroluj, že v gitu nejsou klíče:
    ```
    git log -p | grep -i -E "serpapi_key=|app_password=|api_key="
@@ -55,7 +56,8 @@ Repo → **Settings** → **Secrets and variables** → **Actions** → **New re
    - samé chyby → Ryanair GitHub blokuje → napiš Claudovi, přepneme Ryanair na notebook
 3. V repu přibude větev **`data`** se souborem `deals.db`.
 4. Pak zkus `full` (stojí 6 hledání SerpApi a pošle e-mail).
-5. Dál už to běží samo: 8:00 full, 11/14/17/20/23/2 h free (v létě o hodinu později).
+5. Dál už to běží samo 4× denně: 8:17 full (e-mail se souhrnem), 12:17 / 16:17 / 20:17 free (e-mail jen když je nový 🚨 deal). V létě o hodinu později.
+6. Když některý zdroj 3 běhy po sobě nic nestáhne, přijde v ranním e-mailu ⚠️ upozornění.
 
 ## 5. Web online (Streamlit Community Cloud)
 1. share.streamlit.io → přihlásit přes GitHub → **Create app** → repo `letenky-deals`, větev `master`, soubor `app.py`.
