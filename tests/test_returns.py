@@ -118,6 +118,15 @@ def test_same_destination_and_day_searched_once():
     assert len(api.calls) == 3   # PRG i VIE do BCN ve stejný den -> hledá se jen jednou
 
 
+def test_no_return_search_where_ryanair_does_not_fly():
+    # deal ze SerpApi do Tokia (Ryanair tam nelétá) -> na Ryanair se vůbec neptáme
+    tokyo = google_deal(destination="NRT", airline="ANA", price_czk=6000, avg_price_czk=20000)
+    conn = setup([tokyo, google_deal()])
+    api = FakeRyanair()
+    returns.fetch_returns(conn, CFG, TODAY, api=api, now=RUN1)
+    assert {call[0] for call in api.calls} == {"BCN"}
+
+
 def test_fresh_search_is_not_repeated():
     conn = setup([google_deal()])
     returns.fetch_returns(conn, CFG, TODAY, api=FakeRyanair(), now=RUN1)

@@ -1,4 +1,5 @@
 # Knihovny pro stahování, dealy a e-mail (GitHub Actions je instaluje u každého běhu).
+# Když sem něco přidáš, přidej to i do requirements.txt.
 requests
 python-dotenv
 ryanair-py

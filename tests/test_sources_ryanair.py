@@ -110,6 +110,7 @@ def test_fetch_asks_all_days(monkeypatch):
     # na letiště: dny 0–7 po dnech (8 dotazů) + 1 dotaz na zbytek = 9; 2 letiště = 18
     assert FakeRyanair.calls == 18
     assert len(deals) == 18
+    assert ryanair_source.last_status == "ok"
 
 
 def test_airport_without_flights_is_skipped(monkeypatch):
@@ -143,3 +144,4 @@ def test_fetch_stops_after_errors(monkeypatch):
     deals = ryanair_source.fetch(CFG)
     assert deals == []
     assert FakeRyanair.calls == ryanair_source.MAX_ERRORS  # po 3 chybách konec, nezkouší dál
+    assert ryanair_source.last_status == "aborted"   # fetch.py běh nepočítá jako úspěšný

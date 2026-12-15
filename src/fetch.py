@@ -55,8 +55,12 @@ def main():
                           "zdrojích (Ryanair) do začátku dalšího měsíce.", started)
 
         # 0 dealů = zdroj se přeskočil (limit SerpApi), spadl nebo nic nevrátil -> běh neplatí jako úspěšný,
-        # jinak by všechny jeho dřívější dealy vypadaly, že "už neplatí"
-        db.save_run(conn, name, started, len(deals), ok=len(deals) > 0)
+        # jinak by všechny jeho dřívější dealy vypadaly, že "už neplatí".
+        # Stejně tak přerušený Ryanair (po 3 chybách) – má jen část letišť.
+        ok = len(deals) > 0
+        if name == "ryanair" and ryanair.last_status == "aborted":
+            ok = False
+        db.save_run(conn, name, started, len(deals), ok=ok)
 
         # zdroj nic nestáhl 3 běhy po sobě -> upozornění do e-mailu (1× za den).
         # Vyčerpaný limit SerpApi je normální stav, ten se hlásí zvlášť (výš).
@@ -104,6 +108,12 @@ def main():
     size_mb = DB_PATH.stat().st_size / 1024 / 1024
     print(f"\nDB {DB_PATH.name}: {size_mb:.1f} MB · {deals_count} letů · {history_count} cen v historii"
           f" · {daily_count} denních souhrnů tras")
+    # GitHub nepřijme soubor nad 100 MB -> od 50 MB upozornit (1× za měsíc), ať je čas uklidit
+    if size_mb > 50:
+        now_text = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        db.add_notice(conn, "db_size", now_text[:7],
+                      f"Databáze má {size_mb:.0f} MB. GitHub přijme max 100 MB – je čas promazat staré lety.",
+                      now_text)
     print("Dealy: python -m src.deals")
     conn.close()
 

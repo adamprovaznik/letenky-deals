@@ -63,6 +63,10 @@ def find_deals(conn, cfg, today, include_expired=False):
         "SELECT * FROM deals WHERE dep_date >= ? AND dep_date <= ?", (today, last_day)
     ).fetchall()
 
+    # Cenu starší než včera bereme jako neplatnou, i když zdroj od té doby neběžel
+    # (např. SerpApi s vyčerpaným limitem) – jinak by se ukazovaly staré ceny.
+    yesterday = (date.fromisoformat(today) - timedelta(days=1)).isoformat()
+
     favorites = get_favorites(cfg)
     favorite_bonus = cfg["deals"].get("favorite_discount_bonus", 0)
     baselines = {}  # obvyklé ceny už spočítaných tras (ať se nepočítají pro každý let znovu)
@@ -70,6 +74,8 @@ def find_deals(conn, cfg, today, include_expired=False):
     for row in rows:
         # 1) platí ještě?
         expired = row["source"] not in last_ok_run or row["last_seen"] < last_ok_run[row["source"]]
+        if row["last_seen"][:10] < yesterday:
+            expired = True
         if expired and not include_expired:
             continue
 

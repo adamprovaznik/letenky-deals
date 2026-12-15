@@ -9,8 +9,14 @@ from src.models import Deal
 
 MAX_ERRORS = 3  # po tolika chybách Ryanair vzdáme (asi nás blokují -> neobcházet)
 
+# Jak dopadl poslední fetch: "ok", nebo "aborted" (skončil po MAX_ERRORS chybách, data jsou neúplná).
+# fetch.py pak běh nepočítá jako úspěšný -> lety z letišť, na která nedošlo, nevypadají jako neplatné.
+last_status = "ok"
+
 
 def fetch(cfg):
+    global last_status
+    last_status = "ok"
     settings = cfg["sources"]["ryanair"]
     pause_from, pause_to = settings["pause_seconds"]
     today = date.today()
@@ -42,6 +48,7 @@ def fetch(cfg):
                 print(f"Ryanair {airport} {date_from}: chyba ({type(e).__name__}: {e})")
                 if errors >= MAX_ERRORS:
                     print(f"Ryanair: {errors} chyby -> končím s Ryanairem")
+                    last_status = "aborted"
                     return deals
                 flights = []
 

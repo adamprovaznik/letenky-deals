@@ -143,6 +143,15 @@ def test_failed_run_does_not_hide_deals():
     assert found_prices(conn) == [500]
 
 
+def test_price_older_than_yesterday_is_expired():
+    # Google deal viděný 24. 11.; SerpApi pak neběží (limit) -> 25. 11. ještě platí, 26. 11. už ne
+    google = ryanair_deal(source="serpapi", destination="GDN", price_czk=709, avg_price_czk=2341,
+                          dep_date=date(2026, 12, 20), booking_url="https://www.google.com/travel/flights?tfs=xyz")
+    conn = setup([google])
+    assert len(deals.find_deals(conn, CFG, "2026-11-25")) == 1
+    assert deals.find_deals(conn, CFG, "2026-11-26") == []
+
+
 def test_departed_flight_is_skipped():
     conn = setup([ryanair_deal(price_czk=500, dep_date=date(2026, 11, 23))], daily_medians=[1500] * 5)
     assert found_prices(conn) == []

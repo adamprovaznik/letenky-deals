@@ -214,6 +214,14 @@ Každý krok: Claude Code v **plan mode** → schválit → kód → spustit →
 ### Krok 7 – GitHub + automatizace ✅ kód / ⏳ nasazení dělá Adam (návod: NASAZENI.md)
 - `.github/workflows/fetch.yml`: 8:17 Praha = full (SerpApi + Ryanair + cesta zpět + e-mail); 12:17, 16:17, 20:17 = free (Ryanair + cesta zpět, e-mail jen s novými 🚨 dealy). Cron je v UTC → v létě o hodinu později. Ruční spuštění tlačítkem.
 - Úpravy 15. 12. (Claude Code): 7 → 4 běhy denně; minuta :17 místo :00 (v celou hodinu GitHub běhy zpožďuje); fetch instaluje jen `requirements-fetch.txt` (bez streamlit/pandas); **pojistka**: když nejde stáhnout větev `data` (výpadek), běh skončí chybou místo přepsání dat prázdnou DB; upozornění e-mailem, když zdroj 3 běhy po sobě nic nestáhne (`<zdroj>_down` v `notices`).
+- Kontrola 15. 12. (Claude Code), opraveno:
+  - cesta zpět jen z destinací, kam létá Ryanair (deal ze SerpApi do Asie by jinak po 3 chybách zastavil hledání pro všechny);
+  - kroky workflow mají časové limity (knihovna Ryanairu nemá timeout spojení → zamrznutí by zablokovalo uložení DB);
+  - přerušený běh Ryanairu (3 chyby) se nepočítá jako úspěšný → lety z nezpracovaných letišť nevypadají jako neplatné;
+  - cena neviděná od předevčírka = neplatná (staré dealy SerpApi při vyčerpaném limitu);
+  - upozornění, když DB přeroste 50 MB (GitHub bere max 100 MB);
+  - krok „Udržet rozvrh zapnutý“ (GitHub jinak vypne rozvrh po 60 dnech bez aktivity);
+  - ověřeno simulací 7 dní celé appky (falešný Ryanair) + web nad simulovanou DB + nanečisto kroky načtení/uložení DB.
 - **Databáze ve větvi `data`** (rozhodnuto 8. 12.): 1 soubor `deals.db`, 1 commit, přepisuje se `--force` → historie repa neroste. Běhy se nikdy nepřekrývají (`concurrency`).
 - `.github/workflows/tests.yml`: testy při každém pushi
 - Zkontrolováno nástrojem actionlint (bez chyb). Naostro nespuštěno (z Claude prostředí nejde).
