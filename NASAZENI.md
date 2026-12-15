@@ -46,7 +46,7 @@ Repo → **Settings** → **Secrets and variables** → **Actions** → **New re
 | `SERPAPI_KEY` | klíč ze SerpApi |
 | `GMAIL_USER` | tvůj Gmail |
 | `GMAIL_APP_PASSWORD` | heslo aplikace |
-| `EMAIL_TO` | kam posílat |
+| `EMAIL_TO` | kam posílat (víc adres oddělit čárkou → skrytá kopie) |
 | `FAVORITES` | nepovinné, např. `AGP,LIS,OPO` |
 
 ## 4. První běh

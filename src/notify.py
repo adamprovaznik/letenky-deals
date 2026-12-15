@@ -7,6 +7,7 @@ Nastavení v .env (lokálně) / GitHub Secrets:
   GMAIL_USER=tvuj@gmail.com
   GMAIL_APP_PASSWORD=xxxx xxxx xxxx xxxx   (heslo aplikace z Google účtu, ne běžné heslo!)
   EMAIL_TO=kam@posilat.cz                  (když chybí, posílá se na GMAIL_USER)
+  EMAIL_TO=prvni@x.cz, druhy@y.cz          (víc příjemců čárkou -> skrytá kopie, navzájem se nevidí)
 
 Spuštění:
   python -m src.notify            pošle e-mail (a zapamatuje si, co odešlo)
@@ -173,7 +174,12 @@ def send_email(subject_text, html_body, text_body):
     msg = EmailMessage()
     msg["Subject"] = subject_text
     msg["From"] = user
-    msg["To"] = to
+    if "," in to:
+        # víc příjemců -> skrytá kopie (Bcc), ať nikdo nevidí cizí e-maily; "To" = odesílatel sám
+        msg["To"] = user
+        msg["Bcc"] = to
+    else:
+        msg["To"] = to
     msg.set_content(text_body)
     msg.add_alternative(html_body, subtype="html")
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as smtp:  # SSL = šifrované spojení

@@ -94,6 +94,8 @@ def test_send_email_uses_ssl(monkeypatch):
 
         def send_message(self, msg):
             sent["to"] = msg["To"]
+            if msg["Bcc"]:
+                sent["bcc"] = msg["Bcc"]
 
     monkeypatch.setattr(notify, "load_dotenv", lambda: None)
     monkeypatch.setattr(notify.smtplib, "SMTP_SSL", FakeSMTP)
@@ -102,3 +104,33 @@ def test_send_email_uses_ssl(monkeypatch):
     monkeypatch.delenv("EMAIL_TO", raising=False)
     notify.send_email("Předmět", "<p>x</p>", "x")
     assert sent == {"server": ("smtp.gmail.com", 465), "login": "ja@gmail.com", "to": "ja@gmail.com"}
+
+
+def test_send_email_more_recipients_hidden(monkeypatch):
+    sent = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def login(self, user, password):
+            pass
+
+        def send_message(self, msg):
+            sent["to"] = msg["To"]
+            sent["bcc"] = msg["Bcc"]
+
+    monkeypatch.setattr(notify, "load_dotenv", lambda: None)
+    monkeypatch.setattr(notify.smtplib, "SMTP_SSL", FakeSMTP)
+    monkeypatch.setenv("GMAIL_USER", "bot@gmail.com")
+    monkeypatch.setenv("GMAIL_APP_PASSWORD", "heslo")
+    monkeypatch.setenv("EMAIL_TO", "a@x.cz, b@y.cz")
+    notify.send_email("Předmět", "<p>x</p>", "x")
+    # příjemci jsou ve skryté kopii, v "To" je jen odesílatel
+    assert sent == {"to": "bot@gmail.com", "bcc": "a@x.cz, b@y.cz"}
