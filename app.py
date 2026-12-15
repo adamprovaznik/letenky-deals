@@ -39,7 +39,7 @@ COLUMNS = {
     "icon": "", "origin": "Odkud", "destination_name": "Kam", "country": "Země", "temp": "°C",
     "dep_date": "Odlet", "day": "Den", "dep_time": "Čas", "days": "Za dní",
     "price": "Cena Kč", "usual": "Obvykle Kč", "discount": "Sleva %", "saved": "Ušetřeno Kč",
-    "transfer": "Cesta na letiště Kč", "km": "km", "airline": "Aerolinka",
+    "km": "km", "airline": "Aerolinka",
     "back_date": "Zpět", "back_to": "Zpět do", "back_price": "Zpět Kč", "nights": "Nocí",
     "flights_total": "Celkem Kč", "score": "Skóre", "checked": "Cena ověřena",
     "url": "Koupit tam", "url_back": "Koupit zpět",
@@ -50,7 +50,7 @@ COLUMNS = {
 WEATHER_COLUMNS = {
     "temp_icon": "", "temp": "°C", "destination_name": "Kam", "country": "Země", "km_prague": "km z Prahy",
     "origin": "Odkud", "dep_date": "Odlet", "day": "Den", "price": "Cena Kč", "discount": "Sleva %",
-    "transfer": "Cesta na letiště Kč", "back_date": "Zpět", "back_to": "Zpět do", "back_price": "Zpět Kč",
+    "back_date": "Zpět", "back_to": "Zpět do", "back_price": "Zpět Kč",
     "flights_total": "Celkem Kč", "url": "Koupit tam", "url_back": "Koupit zpět",
 }
 
