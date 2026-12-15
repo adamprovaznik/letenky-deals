@@ -18,8 +18,7 @@ def test_icon_uses_rounded_temperature():
     assert climate.icon(19.4) == "🌤️"      # 19 -> příjemně
     assert climate.icon(8) == "🌤️"
     assert climate.icon(7.4) == "🧥"        # 7 -> chladno
-    assert climate.icon(-0.4) == "🧥"       # 0 -> chladno
-    assert climate.icon(-0.6) == "❄️"       # −1 -> zima
+    assert climate.icon(-12) == "🧥"        # mráz -> taky chladno
 
 
 def test_fetch_climate_only_new_destinations():

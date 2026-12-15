@@ -29,8 +29,7 @@ MAX_ERRORS = 3  # po tolika chybách skončit (Open-Meteo nefunguje nebo nás om
 CATEGORIES = [
     ("Teplo", 20, None, "☀️"),
     ("Příjemně", 8, 19, "🌤️"),
-    ("Chladno", 0, 7, "🧥"),
-    ("Zima / sníh", None, -1, "❄️"),
+    ("Chladno", None, 7, "🧥"),
 ]
 
 
@@ -41,7 +40,7 @@ def in_range(tmax, low, high):
 
 
 def icon(tmax):
-    """Ikona podle teploty: 24 -> ☀️, 12 -> 🌤️, 3 -> 🧥, −5 -> ❄️. Bez teploty -> ''."""
+    """Ikona podle teploty: 24 -> ☀️, 12 -> 🌤️, 3 nebo −5 -> 🧥. Bez teploty -> ''."""
     if tmax is None:
         return ""
     for name, low, high, sign in CATEGORIES:

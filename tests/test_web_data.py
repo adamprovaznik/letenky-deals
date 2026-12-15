@@ -68,7 +68,7 @@ def test_weather_rows_cheapest_per_destination_nearest_first():
         google_deal(destination="AGA", price_czk=900),                  # Agadir, daleko
         google_deal(destination="BCN", price_czk=800),                  # Barcelona, blíž
         google_deal(destination="BCN", price_czk=600, origin="VIE"),    # levnější, ale +700 cesta do Vídně
-        google_deal(destination="KUS", price_czk=500),                  # Kulusuk (Grónsko) – zima
+        google_deal(destination="KUS", price_czk=500),                  # Kulusuk (Grónsko) – chladno
         google_deal(destination="MAD", price_czk=500),                  # teplotu neznáme -> vynechat
     ]
     conn = setup(flights)
@@ -82,6 +82,6 @@ def test_weather_rows_cheapest_per_destination_nearest_first():
     assert warm[0]["origin"] == "PRG"                                  # 800 + 0 < 600 + 700
     assert warm[0]["km_prague"] < warm[1]["km_prague"]
 
-    cold = web_data.weather_rows(rows, None, -1)
+    cold = web_data.weather_rows(rows, None, 7)
     assert [r["destination"] for r in cold] == ["KUS"]
     assert web_data.weather_rows(rows, 8, 19) == []
