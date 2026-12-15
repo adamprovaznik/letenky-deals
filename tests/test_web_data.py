@@ -85,3 +85,10 @@ def test_weather_rows_cheapest_per_destination_nearest_first():
     cold = web_data.weather_rows(rows, None, 7)
     assert [r["destination"] for r in cold] == ["KUS"]
     assert web_data.weather_rows(rows, 8, 19) == []
+
+
+def test_destination_names():
+    conn = setup([google_deal(), google_deal(destination="AGP", destination_name=None)])
+    names = web_data.destination_names(conn)
+    assert names["AGP"] == "AGP"                       # bez názvu -> kód
+    assert set(names) == {"BCN", "AGP"}

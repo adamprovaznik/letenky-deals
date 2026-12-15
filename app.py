@@ -178,6 +178,22 @@ def main():
             stay = st.slider("Dní v destinaci", 1, 14, (3, 7))
         show_expired = st.toggle("Ukázat i neplatné (⌛)", value=False)
 
+        # ⭐ oblíbené: pamatují se v adrese stránky (…?fav=BCN,AGP) -> stačí si stránku uložit do záložek
+        names = web_data.destination_names(conn)
+        saved = [code for code in st.query_params.get("fav", "").split(",") if code in names]
+        favorites = st.multiselect(
+            "⭐ Oblíbené destinace", sorted(names, key=lambda code: names[code]), default=saved,
+            format_func=lambda code: f"{names[code]} ({code})",
+            help="Oblíbené mají ⭐, víc bodů ve skóre a stačí jim menší sleva na 🔥 hit. "
+                 "Pamatují se v adrese stránky – ulož si ji do záložek.")
+        if favorites:
+            st.query_params["fav"] = ",".join(favorites)
+            st.caption(f"Pro e-mail: na GitHubu do Secretu FAVORITES vlož `{','.join(favorites)}`")
+        elif "fav" in st.query_params:
+            del st.query_params["fav"]
+    # oblíbené z webu + z config.yaml (FAVORITES ze Secrets přidá find_deals sám)
+    cfg = dict(cfg, favorites=list(cfg.get("favorites") or []) + favorites)
+
     rows = web_data.deal_rows(conn, cfg, today, stay=stay, include_expired=show_expired)
 
     with st.sidebar:
