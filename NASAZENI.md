@@ -70,4 +70,10 @@ Repo → **Settings** → **Secrets and variables** → **Actions** → **New re
 
 ## Když něco nejde
 - Actions → otevři červený běh → klikni na krok s chybou → zkopíruj výpis Claudovi.
-- GitHub ve veřejných repech vypne naplánované běhy po 60 dnech bez aktivity v repu (pošle e-mail předem). Pak stačí v Actions kliknout **Enable workflow**.
+- GitHub ve veřejných repech vypne naplánované běhy po 60 dnech bez aktivity v repu. Workflow se proto při každém běhu sám „znovu zapne“ (krok *Udržet rozvrh zapnutý*), což počítadlo vynuluje. Kdyby to přesto vypnul (přijde e-mail od GitHubu), stačí v Actions kliknout **Enable workflow**.
+
+## 💰 Ať to nic nestojí (zkontroluj 1×)
+- **GitHub**: Settings → Billing and plans → *Budgets and alerts* → u Actions musí být rozpočet **0 $** (u osobních účtů je to výchozí). Když dojdou minuty, běhy se jen zastaví, nic se nezaplatí. Veřejné repo minuty nepočítá vůbec.
+- **SerpApi**: free plán nemá kartu → nejde nic naúčtovat; appka sama končí na 245 hledáních/měsíc.
+- **Gmail, Streamlit Community Cloud, Ryanair**: zdarma, bez karty.
+- Nikde nezadávej platební kartu – nic z toho ji nepotřebuje.

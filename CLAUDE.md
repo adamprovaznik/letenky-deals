@@ -5,17 +5,18 @@ Technické instrukce pro vývoj. Popis projektu je v README.md, rešerše zdroj�
 ## ⚠️ Aktuální rozhodnutí jsou v PLAN.md
 PLAN.md má přednost před starším textem níže (zdroje, letiště, hosting, deduplikace, e-mail místo Telegramu). Při rozporu platí PLAN.md.
 
-## 🗂️ Aktuální struktura a příkazy (8. 12. 2026)
+## 🗂️ Aktuální struktura a příkazy (15. 12. 2026)
 | Soubor | Co dělá | Spuštění |
 |---|---|---|
 | `src/fetch.py` | stáhne dealy (SerpApi, Ryanair) → DB | `python -m src.fetch [ryanair\|serpapi]` |
 | `src/deals.py` | detekce dealů, obvyklá cena, skóre, ⭐ oblíbené | `python -m src.deals` |
 | `src/returns.py` | cesta zpět (Ryanair) + 🔥 hity | `python -m src.returns [--hits]` |
-| `src/notify.py` | denní e-mail (Gmail) | `python -m src.notify [--dry-run]` |
+| `src/notify.py` | denní e-mail (Gmail) | `python -m src.notify [--dry-run] [--only-extreme]` |
 | `src/web_data.py` + `app.py` | web (Streamlit) | `streamlit run app.py` |
 | `src/czech_calendar.py` | svátky, víkendové výlety | – |
 | `src/db.py` | SQLite: deals, price_history, runs, route_daily, returns, return_searches, alerts_sent, notices | – |
-| `.github/workflows/` | fetch.yml (rozvrh, DB ve větvi `data`), tests.yml | GitHub Actions |
+| `.github/workflows/` | fetch.yml (4× denně, DB ve větvi `data`), tests.yml | GitHub Actions |
+| `requirements-fetch.txt` | knihovny jen pro stahování (Actions); `requirements.txt` = vše (testy, web) | – |
 - Testy: `python -m pytest -q` (bez internetu). Nasazení: NASAZENI.md. Sekce „Rozsah verze 1“ a „Struktura projektu (návrh)“ níže jsou starší návrh – platí PLAN.md a tahle tabulka.
 
 ## 🔒 Repo může být veřejné – pravidla (povinné)

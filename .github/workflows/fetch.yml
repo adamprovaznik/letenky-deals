@@ -23,13 +23,14 @@ on:
   workflow_dispatch:          # ruční spuštění tlačítkem "Run workflow"
     inputs:
       mode:
-        description: "free = jen Ryanair, full = + SerpApi a e-mail"
+        description: "free = jen Ryanair (e-mail jen při 🚨), full = + SerpApi (6 hledání) a souhrnný e-mail"
         type: choice
         options: [free, full]
         default: free
 
 permissions:
   contents: write             # kvůli zápisu databáze do větve data
+  actions: write              # kvůli kroku "Udržet rozvrh zapnutý"
 
 concurrency:
   group: letenky-data         # nikdy dva běhy najednou (přepisovaly by si databázi)
@@ -38,7 +39,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30          # pojistka pro celý běh; jednotlivé kroky mají vlastní limity níž
     steps:
       - uses: actions/checkout@v4
 
@@ -64,7 +65,7 @@ jobs:
           elif [ "$code" = "0" ]; then
             # když tohle selže, celý běh skončí chybou -> nikdy nepřepíšeme data prázdnou DB
             git fetch --depth=1 origin data
-            git show origin/data:deals.db > data/stazeno.tmp   # nejdřív dočasně, ať chyba nenechá prázdnou deals.db
+            git show FETCH_HEAD:deals.db > data/stazeno.tmp   # nejdřív dočasně, ať chyba nenechá prázdnou deals.db
             mv data/stazeno.tmp data/deals.db
             echo "Databáze načtena ($(du -h data/deals.db | cut -f1))"
           else
@@ -84,6 +85,7 @@ jobs:
           fi
 
       - name: Stáhnout dealy
+        timeout-minutes: 15        # knihovna Ryanairu nemá časový limit spojení -> kdyby visela, tady to utneme
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
         run: |
@@ -94,12 +96,14 @@ jobs:
           fi
 
       - name: Cesta zpět (Ryanair)
+        timeout-minutes: 8
         continue-on-error: true     # když Ryanair spadne, databázi stejně uložíme
         env:
           FAVORITES: ${{ secrets.FAVORITES }}
         run: python -m src.returns
 
       - name: E-mail
+        timeout-minutes: 3
         continue-on-error: true
         env:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
@@ -113,7 +117,21 @@ jobs:
             python -m src.notify --only-extreme
           fi
 
+      - name: Udržet rozvrh zapnutý
+        # GitHub ve veřejných repech vypne rozvrh po 60 dnech bez aktivity. Opětovné "zapnutí"
+        # přes API počítadlo vynuluje (zdarma). Když to selže, nevadí -> continue-on-error.
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsS -X PUT -H "Authorization: Bearer ${GITHUB_TOKEN}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/fetch.yml/enable"
+          echo "Rozvrh potvrzen jako zapnutý"
+
       - name: Uložit databázi do větve data
+        timeout-minutes: 3
         if: always() && hashFiles('data/deals.db') != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

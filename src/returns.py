@@ -118,7 +118,14 @@ def fetch_returns(conn, cfg, today, api=None, now=None):
 
     pause_from, pause_to = settings["pause_seconds"]
     our_airports = set(cfg["airports"])
-    found = find_deals(conn, cfg, today)
+    # Cestu zpět hledat jen z destinací, kam Ryanair podle našich dat létá. Deal ze SerpApi třeba
+    # do Tokia by u Ryanairu skončil chybou -> po 3 chybách by se hledání zastavilo pro všechny.
+    ryanair_destinations = {row[0] for row in conn.execute(
+        "SELECT DISTINCT destination FROM deals WHERE airline = 'Ryanair'")}
+    found = []
+    for d in find_deals(conn, cfg, today):
+        if d["row"]["destination"] in ryanair_destinations:
+            found.append(d)
     queries = 0
     saved = 0
     errors = 0

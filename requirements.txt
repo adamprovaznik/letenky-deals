@@ -1,6 +1,9 @@
-# Všechno: stahování (requirements-fetch.txt) + testy + web.
-# Streamlit Cloud instaluje tenhle soubor.
--r requirements-fetch.txt
+# Všechno: stahování + testy + web. Streamlit Cloud instaluje tenhle soubor.
+# První 4 knihovny musí být stejné jako v requirements-fetch.txt (to instaluje GitHub Actions).
+requests
+python-dotenv
+ryanair-py
+pyyaml
 pytest
 streamlit>=1.50
 pandas
