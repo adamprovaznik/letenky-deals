@@ -112,6 +112,14 @@ CREATE TABLE IF NOT EXISTS notices (
     sent_at    TEXT,               -- NULL = ještě neodesláno
     PRIMARY KEY (kind, period)
 );
+
+-- průměrná denní maximální teplota v destinaci po měsících (z Open-Meteo, stahuje se 1× na destinaci)
+CREATE TABLE IF NOT EXISTS climate (
+    airport  TEXT NOT NULL,        -- IATA kód destinace, např. 'AGA'
+    month    INTEGER NOT NULL,     -- 1–12
+    tmax_c   REAL NOT NULL,        -- průměr denních maxim v °C
+    PRIMARY KEY (airport, month)
+);
 """
 
 # Sloupce se souhrnem letu (zapíšou se, než se smaže jeho detailní historie).
@@ -460,3 +468,29 @@ def add_notice(conn, kind, period, text, created_at):
         (kind, period, text, created_at),
     )
     conn.commit()
+
+
+def save_climate(conn, airport, temps):
+    """Uloží průměrné teploty destinace. temps = {měsíc: °C}."""
+    for month, tmax in temps.items():
+        conn.execute(
+            """INSERT INTO climate (airport, month, tmax_c) VALUES (?, ?, ?)
+               ON CONFLICT (airport, month) DO UPDATE SET tmax_c = excluded.tmax_c""",
+            (airport, month, tmax),
+        )
+    conn.commit()
+
+
+def get_temperature(conn, airport, dep_date):
+    """Průměrná denní maximální teplota v destinaci v měsíci odletu ('2027-01-22' -> leden), nebo None."""
+    month = int(dep_date[5:7])
+    row = conn.execute("SELECT tmax_c FROM climate WHERE airport = ? AND month = ?",
+                       (airport, month)).fetchone()
+    if row is None:
+        return None
+    return row["tmax_c"]
+
+
+def airports_with_climate(conn):
+    """Množina destinací, které už teploty mají."""
+    return {row[0] for row in conn.execute("SELECT DISTINCT airport FROM climate")}

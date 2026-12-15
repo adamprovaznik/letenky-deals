@@ -52,3 +52,36 @@ def test_history_and_status():
     st = web_data.status(conn)
     assert st["counts"]["deals"] == 1
     assert st["runs"][0]["source"] == "serpapi"
+
+
+def test_deal_rows_have_temperature():
+    conn = setup([google_deal()])                     # PRG -> BCN 28. 11.
+    assert web_data.deal_rows(conn, CFG, TODAY)[0]["temp"] is None
+    db.save_climate(conn, "BCN", {11: 17.4})
+    r = web_data.deal_rows(conn, CFG, TODAY)[0]
+    assert r["temp"] == 17.4
+    assert r["temp_icon"] == "🌤️"
+
+
+def test_weather_rows_cheapest_per_destination_nearest_first():
+    flights = [
+        google_deal(destination="AGA", price_czk=900),                  # Agadir, daleko
+        google_deal(destination="BCN", price_czk=800),                  # Barcelona, blíž
+        google_deal(destination="BCN", price_czk=600, origin="VIE"),    # levnější, ale +700 cesta do Vídně
+        google_deal(destination="KUS", price_czk=500),                  # Kulusuk (Grónsko) – zima
+        google_deal(destination="MAD", price_czk=500),                  # teplotu neznáme -> vynechat
+    ]
+    conn = setup(flights)
+    db.save_climate(conn, "AGA", {11: 25.0})
+    db.save_climate(conn, "BCN", {11: 19.6})                           # zaokrouhleno 20 -> teplo
+    db.save_climate(conn, "KUS", {11: -5.0})
+    rows = web_data.deal_rows(conn, CFG, TODAY)
+
+    warm = web_data.weather_rows(rows, 20, None)
+    assert [r["destination"] for r in warm] == ["BCN", "AGA"]          # od nejbližší
+    assert warm[0]["origin"] == "PRG"                                  # 800 + 0 < 600 + 700
+    assert warm[0]["km_prague"] < warm[1]["km_prague"]
+
+    cold = web_data.weather_rows(rows, None, -1)
+    assert [r["destination"] for r in cold] == ["KUS"]
+    assert web_data.weather_rows(rows, 8, 19) == []

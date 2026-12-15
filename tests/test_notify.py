@@ -134,3 +134,11 @@ def test_send_email_more_recipients_hidden(monkeypatch):
     notify.send_email("Předmět", "<p>x</p>", "x")
     # příjemci jsou ve skryté kopii, v "To" je jen odesílatel
     assert sent == {"to": "bot@gmail.com", "bcc": "a@x.cz, b@y.cz"}
+
+
+def test_email_shows_temperature():
+    conn = setup([google_deal()])
+    db.save_climate(conn, "BCN", {11: 17.4})
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    html_text = notify.build_html(hits, deals, notices)
+    assert "🌤️ 17 °C" in html_text

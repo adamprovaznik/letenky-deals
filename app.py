@@ -14,6 +14,7 @@ import requests
 import streamlit as st
 
 from src import db, web_data
+from src.climate import CATEGORIES
 from src.config import load_config
 
 DEFAULT_DB = Path(__file__).parent / "data" / "deals.db"
@@ -35,13 +36,22 @@ SORTS = {
 
 # názvy sloupců v tabulce (klíč z web_data -> český název)
 COLUMNS = {
-    "icon": "", "origin": "Odkud", "destination_name": "Kam", "country": "Země",
+    "icon": "", "origin": "Odkud", "destination_name": "Kam", "country": "Země", "temp": "°C",
     "dep_date": "Odlet", "day": "Den", "dep_time": "Čas", "days": "Za dní",
     "price": "Cena Kč", "usual": "Obvykle Kč", "discount": "Sleva %", "saved": "Ušetřeno Kč",
     "transfer": "Cesta na letiště Kč", "km": "km", "airline": "Aerolinka",
     "back_date": "Zpět", "back_to": "Zpět do", "back_price": "Zpět Kč", "nights": "Nocí",
     "total": "Celkem Kč", "score": "Skóre", "checked": "Cena ověřena",
     "url": "Koupit tam", "url_back": "Koupit zpět",
+}
+
+
+# 🌡️ záložka Teplo / zima: sloupce tabulky
+WEATHER_COLUMNS = {
+    "temp_icon": "", "temp": "°C", "destination_name": "Kam", "country": "Země", "km_prague": "km z Prahy",
+    "origin": "Odkud", "dep_date": "Odlet", "day": "Den", "price": "Cena Kč", "discount": "Sleva %",
+    "transfer": "Cesta na letiště Kč", "back_date": "Zpět", "back_to": "Zpět do", "back_price": "Zpět Kč",
+    "total": "Celkem Kč", "url": "Koupit tam", "url_back": "Koupit zpět",
 }
 
 
@@ -114,6 +124,7 @@ def sort_rows(rows, sort_name):
 def show_table(rows):
     df = pd.DataFrame(rows)
     df["checked"] = df["checked"].map(local_time)
+    df["temp"] = pd.to_numeric(df["temp"]).round()   # None (teplotu neznáme) -> prázdná buňka
     df = df[list(COLUMNS)].rename(columns=COLUMNS)
     st.dataframe(
         df, hide_index=True, width="stretch",
@@ -127,6 +138,8 @@ def show_table(rows):
 def show_hit(r):
     with st.container(border=True):
         weekend = " 🗓️ víkend" if r["weekend"] else ""
+        if r["temp"] is not None:
+            weekend += f" {r['temp_icon']} {round(r['temp'])} °C"
         st.markdown(
             f"### 🔥 {r['destination_name']} ({r['country']}){weekend}\n"
             f"**{r['origin']} → {r['destination']}** {r['day']} {r['dep_date']} {r['dep_time']} · "
@@ -183,7 +196,8 @@ def main():
         sort_name = st.selectbox("Řadit podle", list(SORTS))
         grouped = st.toggle("Seskupit podle destinace")
 
-    tab_hits, tab_deals, tab_chart, tab_status = st.tabs(["🔥 Hity", "✈️ Dealy", "📈 Graf ceny", "ℹ️ Stav"])
+    tab_hits, tab_weather, tab_deals, tab_chart, tab_status = st.tabs(
+        ["🔥 Hity", "🌡️ Teplo / zima", "✈️ Dealy", "📈 Graf ceny", "ℹ️ Stav"])
 
     # ---------- 🔥 hity ----------
     with tab_hits:
@@ -192,6 +206,40 @@ def main():
             st.info("Zatím žádné hity. Potřebují cestu zpět (`python -m src.returns`) a výraznou slevu.")
         for r in hits:
             show_hit(r)
+
+    # ---------- 🌡️ teplo / zima ----------
+    with tab_weather:
+        # volby: 4 kategorie z climate.py + vlastní rozsah
+        choices = {}
+        for name, low, high, sign in CATEGORIES:
+            if low is None:
+                label = f"{sign} {name} (pod {high + 1} °C)"
+            elif high is None:
+                label = f"{sign} {name} ({low} °C a víc)"
+            else:
+                label = f"{sign} {name} ({low}–{high} °C)"
+            choices[label] = (low, high)
+        choice = st.radio("Kam chceš?", list(choices) + ["🎚️ Vlastní rozsah"], horizontal=True)
+        if choice == "🎚️ Vlastní rozsah":
+            temp_from, temp_to = st.slider("Teplota °C", -30, 45, (15, 30))
+        else:
+            temp_from, temp_to = choices[choice]
+        st.caption("Teplota = průměrná denní maximální teplota v destinaci v měsíci odletu (za poslední 2 roky, "
+                   "Open-Meteo). Za každou destinaci nejlevnější deal, od nejbližší z Prahy. Platí i filtry vlevo.")
+        weather = web_data.weather_rows(filter_rows(rows, f), temp_from, temp_to)
+        if not weather:
+            st.info("Žádný deal v tomhle rozsahu teplot (nebo teploty destinací ještě nejsou stažené).")
+        else:
+            df = pd.DataFrame(weather)
+            df["temp"] = pd.to_numeric(df["temp"]).round()   # None (teplotu neznáme) -> prázdná buňka
+            df = df[list(WEATHER_COLUMNS)].rename(columns=WEATHER_COLUMNS)
+            st.dataframe(
+                df, hide_index=True, width="stretch",
+                column_config={
+                    "Koupit tam": st.column_config.LinkColumn(display_text="Koupit"),
+                    "Koupit zpět": st.column_config.LinkColumn(display_text="Koupit"),
+                },
+            )
 
     # ---------- ✈️ dealy ----------
     with tab_deals:

@@ -76,6 +76,11 @@ returns:                     # hledání cesty zpět (Ryanair, zdarma)
   max_back_times_out: 3      # cestu zpět dražší než obvyklý let tam neukazovat; když obvyklou cenu neznáme: dražší než 3× let tam
   pause_seconds: [1, 3]
 
+climate:                     # 🌡️ průměrné teploty v destinacích (Open-Meteo, zdarma, bez klíče)
+  enabled: true
+  max_new_per_run: 25        # max nových destinací za běh (každá se stahuje jen 1×)
+  pause_seconds: [1, 2]
+
 hits:                        # 🔥 hity = celý výlet tam + zpět výrazně pod obvyklou cenou
   min_discount_pct: 70
   max_hits: 10

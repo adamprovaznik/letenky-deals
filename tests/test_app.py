@@ -36,7 +36,7 @@ def db_file(tmp_path, monkeypatch):
 def test_app_runs(db_file):
     at = AppTest.from_file(APP, default_timeout=30).run()
     assert not at.exception
-    assert len(at.tabs) == 4
+    assert len(at.tabs) == 5
     assert any("Gdańsk" in m.value for m in at.markdown)   # 🔥 hit je vidět
 
 
@@ -55,4 +55,17 @@ def test_app_filters_and_grouping(db_file):
     at.sidebar.radio[0].set_value("Vlastní").run()          # vlastní délka pobytu
     assert not at.exception
     at.sidebar.checkbox[2].set_value(True).run()            # jen víkendové výlety
+    assert not at.exception
+
+
+def test_app_weather_tab(db_file):
+    conn = db.connect(db_file)
+    db.save_climate(conn, "GDN", {m: 5.0 for m in range(1, 13)})    # Gdaňsk -> chladno
+    conn.close()
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    assert not at.exception
+    at.radio[0].set_value(at.radio[0].options[2]).run()           # 🧥 Chladno
+    assert not at.exception
+    assert len(at.dataframe) >= 1
+    at.radio[0].set_value("🎚️ Vlastní rozsah").run()
     assert not at.exception
