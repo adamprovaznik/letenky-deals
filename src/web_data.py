@@ -2,6 +2,10 @@
 ať jdou funkce otestovat bez prohlížeče."""
 from datetime import date
 
+from ryanair.airport_utils import get_distance_between_airports, load_airports
+
+from src import db
+from src.climate import icon, in_range
 from src.deals import DAY_NAMES, find_deals
 from src.returns import find_hits, make_trip
 
@@ -63,11 +67,19 @@ def deal_row(deal, trip):
     return result
 
 
+def add_temperature(conn, row):
+    """Doplní do řádku průměrnou teplotu v destinaci v měsíci odletu (None = zatím neznáme)."""
+    row["temp"] = db.get_temperature(conn, row["destination"], row["dep_date"])
+    row["temp_icon"] = icon(row["temp"])
+
+
 def deal_rows(conn, cfg, today, stay=None, include_expired=False):
     """Řádky tabulky dealů. stay = (min, max) dní pobytu, None = podle ceny letu tam."""
     rows = []
     for deal in find_deals(conn, cfg, today, include_expired=include_expired):
-        rows.append(deal_row(deal, make_trip(conn, deal, cfg, stay=stay)))
+        row = deal_row(deal, make_trip(conn, deal, cfg, stay=stay))
+        add_temperature(conn, row)
+        rows.append(row)
     return rows
 
 
@@ -75,8 +87,38 @@ def hit_rows(conn, cfg, today):
     """Řádky 🔥 hitů (délka pobytu vždy podle ceny)."""
     rows = []
     for trip in find_hits(conn, cfg, today):
-        rows.append(deal_row(trip["deal"], trip))
+        row = deal_row(trip["deal"], trip)
+        add_temperature(conn, row)
+        rows.append(row)
     return rows
+
+
+def weather_rows(rows, temp_from, temp_to):
+    """🌡️ Teplo / zima: dealy s teplotou temp_from–temp_to °C (obě včetně, None = bez hranice).
+    Za každou destinaci jen nejlevnější (podle ceny i s cestou na letiště), seřazené od nejbližší.
+    Neplatné (⌛) a dealy bez známé teploty vynechá."""
+    cheapest = {}
+    for r in rows:
+        if r["expired"] or r["temp"] is None:
+            continue
+        if not in_range(r["temp"], temp_from, temp_to):
+            continue
+        cost = r["price"] + r["transfer"]
+        best = cheapest.get(r["destination"])
+        if best is None or cost < best["price"] + best["transfer"]:
+            cheapest[r["destination"]] = r
+    load_airports()  # tabulka letišť se souřadnicemi (z knihovny ryanair-py)
+    result = []
+    for r in cheapest.values():
+        r = dict(r)  # kopie, ať se nemění řádky v ostatních záložkách
+        try:
+            r["km_prague"] = round(get_distance_between_airports("PRG", r["destination"]))
+        except Exception:  # letiště, které knihovna nezná
+            r["km_prague"] = None
+        result.append(r)
+    # od nejbližší (vzdálenost z Prahy); neznámá vzdálenost na konec
+    result.sort(key=lambda r: (r["km_prague"] is None, r["km_prague"] or 0, r["price"]))
+    return result
 
 
 def group_by_destination(rows):

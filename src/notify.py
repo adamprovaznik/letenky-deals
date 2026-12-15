@@ -110,6 +110,8 @@ def deal_line(r):
     """Jeden řádek dealu jako HTML."""
     e = html.escape
     line = f"{r['icon']} <b>{e(r['origin'])} → {e(r['destination_name'])}</b> ({e(r['country'])})"
+    if r.get("temp") is not None:
+        line += f" {r['temp_icon']} {round(r['temp'])} °C"
     line += f" · {r['day']} {r['dep_date']} {e(r['dep_time'])} · <b>{r['price']} Kč</b>"
     if r["discount"] is not None:
         line += f" (obvykle {r['usual']} Kč, −{r['discount']} %)"
@@ -127,6 +129,8 @@ def hit_line(r):
     weekend = " 🗓️" if r["weekend"] else ""
     line = (f"🔥{weekend} <b>{e(r['destination_name'])}</b> ({e(r['country'])}) · "
             f"{r['dep_date']} – {r['back_date']} (nocí: {r['nights']}) · <b>celkem {r['total']} Kč</b>")
+    if r.get("temp") is not None:
+        line += f" · {r['temp_icon']} {round(r['temp'])} °C"
     if r["trip_discount"] is not None:
         line += f" (−{r['trip_discount']} %)"
     line += (f"<br>&nbsp;&nbsp;&nbsp;tam {e(r['origin'])} {r['price']} Kč {link(r['url'], 'Koupit')}"

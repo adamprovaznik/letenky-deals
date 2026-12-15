@@ -102,6 +102,11 @@ jobs:
           FAVORITES: ${{ secrets.FAVORITES }}
         run: python -m src.returns
 
+      - name: Teploty v destinacích (Open-Meteo)
+        timeout-minutes: 5
+        continue-on-error: true     # bez teplot se jen nezobrazí filtr teplo / zima
+        run: python -m src.climate
+
       - name: E-mail
         timeout-minutes: 3
         continue-on-error: true
