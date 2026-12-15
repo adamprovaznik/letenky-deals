@@ -171,13 +171,32 @@ def best_return(conn, deal, stay_min, stay_max, cfg):
 
 
 def make_trip(conn, deal, cfg, stay=None):
-    """Výlet = deal tam + nejlevnější cesta zpět. stay = (min, max) dní; None = podle ceny letu tam.
-    Vrací slovník s cenami a odkazy, nebo None, když cestu zpět neznáme."""
+    """Výlet = deal tam + nejlevnější cesta zpět. stay = (min, max) dní; None = podle ceny letu tam,
+    a když tam nic rozumného není, nejlevnější v jakékoliv délce pobytu.
+    Vrací slovník s cenami a odkazy, nebo None, když cestu zpět neznáme nebo je moc drahá."""
     row = deal["row"]
+    # Cesta zpět je "moc drahá", když stojí víc než obvyklý let tam (pak to není výhodný výlet).
+    # Když obvyklou cenu neznáme, platí pevný limit z config.yaml.
+    if deal["usual"] is not None:
+        max_back = deal["usual"]
+    else:
+        max_back = cfg["returns"]["max_back_price_czk"]
+
     if stay is None:
+        # 1) obvyklá délka pobytu podle ceny letu tam
         stay = stay_for_price(row["price_czk"], cfg)
-    back, back_cost = best_return(conn, deal, stay[0], stay[1], cfg)
-    if back is None:
+        back, back_cost = best_return(conn, deal, stay[0], stay[1], cfg)
+        # 2) nic rozumného -> nejlevnější cesta zpět v jakékoliv délce pobytu, kterou hledáme (1–14 dní)
+        if back is None or back["price_czk"] > max_back:
+            chunks = cfg["returns"]["stay_chunks"]
+            shortest = min(c[0] for c in chunks)
+            longest = max(c[1] for c in chunks)
+            back, back_cost = best_return(conn, deal, shortest, longest, cfg)
+    else:
+        back, back_cost = best_return(conn, deal, stay[0], stay[1], cfg)  # délka z posuvníku na webu
+
+    # 3) pořád nic nebo moc drahé -> cestu zpět neukazovat
+    if back is None or back["price_czk"] > max_back:
         return None
     transfer_out = cfg["airports"].get(row["origin"], 0)
     total = row["price_czk"] + transfer_out + back_cost

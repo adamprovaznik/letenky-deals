@@ -26,7 +26,7 @@ CFG = {
         {"max_price": None, "min_days": 7, "max_days": 14},
     ],
     "returns": {"enabled": True, "max_deals": 30, "stay_chunks": [[1, 3], [4, 7], [8, 14]],
-                "refresh_hours": 20, "pause_seconds": [0, 0]},
+                "refresh_hours": 20, "pause_seconds": [0, 0], "max_back_price_czk": 2000},
     "hits": {"min_discount_pct": 70, "max_hits": 10},
 }
 
@@ -169,12 +169,42 @@ def test_trip_uses_cheapest_return_including_transfer():
     assert trip["url_google"] is not None   # zpět na stejné letiště -> i zpáteční odkaz Googlu
 
 
-def test_trip_respects_stay_by_price():
+def test_trip_prefers_stay_by_price():
     conn = setup([google_deal()])          # 600 Kč -> pobyt 1–3 dny
-    back("PRG", 6, 100, conn=conn)         # 6 dní -> mimo
+    back("PRG", 2, 450, conn=conn)
+    back("PRG", 6, 100, conn=conn)         # levnější, ale 6 dní -> mimo obvyklý pobyt
     deal = returns.find_deals(conn, CFG, TODAY)[0]
-    assert returns.make_trip(conn, deal, CFG) is None
+    assert returns.make_trip(conn, deal, CFG)["back"]["price_czk"] == 450
     assert returns.make_trip(conn, deal, CFG, stay=(4, 7))["back"]["price_czk"] == 100  # posuvník
+
+
+def test_trip_falls_back_to_any_stay():
+    conn = setup([google_deal()])          # 1–3 dny nic -> vezme nejlevnější v 1–14 dnech
+    back("PRG", 6, 300, conn=conn)
+    back("PRG", 10, 200, conn=conn)
+    trip = returns.make_trip(conn, returns.find_deals(conn, CFG, TODAY)[0], CFG)
+    assert trip["back"]["price_czk"] == 200
+    assert trip["nights"] == 10
+
+
+def test_trip_too_expensive_return_falls_back_or_hides():
+    conn = setup([google_deal()])          # obvykle 3 000 Kč
+    back("PRG", 2, 5000, conn=conn)        # v obvyklém pobytu jen drahá
+    deal = returns.find_deals(conn, CFG, TODAY)[0]
+    assert returns.make_trip(conn, deal, CFG) is None                     # nic levnějšího -> neukazovat
+    back("PRG", 5, 900, conn=conn)
+    assert returns.make_trip(conn, deal, CFG)["back"]["price_czk"] == 900  # levnější o pár dní později
+    assert returns.make_trip(conn, deal, CFG, stay=(1, 3)) is None         # posuvník: drahá -> neukazovat
+
+
+def test_trip_limit_without_usual_price():
+    conn = setup([google_deal()])
+    back("PRG", 2, 2100, conn=conn)
+    deal = returns.find_deals(conn, CFG, TODAY)[0]
+    deal["usual"] = None                   # obvyklou cenu neznáme -> platí limit 2 000 Kč
+    assert returns.make_trip(conn, deal, CFG) is None
+    back("PRG", 3, 1900, conn=conn)
+    assert returns.make_trip(conn, deal, CFG)["back"]["price_czk"] == 1900
 
 
 def test_hit_by_total_discount():
