@@ -120,7 +120,7 @@ def deal_line(r):
     line += f" · {e(r['airline'])} · {link(r['url'], 'Koupit')}"
     if r["back_price"] is not None:
         line += (f"<br>&nbsp;&nbsp;&nbsp;zpět {r['back_date']} do {e(r['back_to'])} {r['back_price']} Kč"
-                 f" · celkem {r['total']} Kč · {link(r['url_back'], 'Koupit zpět')}")
+                 f" · letenky celkem <b>{r['flights_total']} Kč</b> · {link(r['url_back'], 'Koupit zpět')}")
     return line
 
 
@@ -128,7 +128,8 @@ def hit_line(r):
     e = html.escape
     weekend = " 🗓️" if r["weekend"] else ""
     line = (f"🔥{weekend} <b>{e(r['destination_name'])}</b> ({e(r['country'])}) · "
-            f"{r['dep_date']} – {r['back_date']} (nocí: {r['nights']}) · <b>celkem {r['total']} Kč</b>")
+            f"{r['dep_date']} – {r['back_date']} (nocí: {r['nights']}) · "
+            f'<span style="font-size:18px;font-weight:bold;color:#d93025;">{r["flights_total"]} Kč</span>')
     if r.get("temp") is not None:
         line += f" · {r['temp_icon']} {round(r['temp'])} °C"
     if r["trip_discount"] is not None:
@@ -151,7 +152,7 @@ def build_html(hits, deals, notices):
         parts.append("<h2>✈️ Nové dealy</h2>")
         parts += [f"<p>{deal_line(r)}</p>" for r in deals]
     parts.append('<p style="color:#888;font-size:12px;">Ceny se mohou změnit – před koupí ověř. '
-                 "„Celkem“ zahrnuje i cestu z Prahy na letiště a zpět.</p></div>")
+                 "Ceny jsou za letenky, bez cesty na letiště.</p></div>")
     return "\n".join(parts)
 
 
@@ -159,7 +160,7 @@ def build_text(hits, deals, notices):
     """Obyčejný text pro poštovní programy bez HTML."""
     lines = [f"! {n['text']}" for n in notices]
     for r in hits:
-        lines.append(f"HIT {r['destination_name']} {r['dep_date']}-{r['back_date']} celkem {r['total']} Kč: "
+        lines.append(f"HIT {r['destination_name']} {r['dep_date']}-{r['back_date']} celkem {r['flights_total']} Kč: "
                      f"tam {r['url']} | zpět {r['url_back']}")
     for r in deals:
         lines.append(f"{r['origin']} -> {r['destination_name']} {r['dep_date']} {r['price']} Kč: {r['url']}")
