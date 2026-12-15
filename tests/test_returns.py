@@ -26,7 +26,7 @@ CFG = {
         {"max_price": None, "min_days": 7, "max_days": 14},
     ],
     "returns": {"enabled": True, "max_deals": 30, "stay_chunks": [[1, 3], [4, 7], [8, 14]],
-                "refresh_hours": 20, "pause_seconds": [0, 0], "max_back_price_czk": 2000},
+                "refresh_hours": 20, "pause_seconds": [0, 0], "max_back_times_out": 3},
     "hits": {"min_discount_pct": 70, "max_hits": 10},
 }
 
@@ -198,13 +198,13 @@ def test_trip_too_expensive_return_falls_back_or_hides():
 
 
 def test_trip_limit_without_usual_price():
-    conn = setup([google_deal()])
-    back("PRG", 2, 2100, conn=conn)
+    conn = setup([google_deal()])          # let tam 600 Kč
+    back("PRG", 2, 1900, conn=conn)
     deal = returns.find_deals(conn, CFG, TODAY)[0]
-    deal["usual"] = None                   # obvyklou cenu neznáme -> platí limit 2 000 Kč
+    deal["usual"] = None                   # obvyklou cenu neznáme -> zpět max 3 × 600 = 1 800 Kč
     assert returns.make_trip(conn, deal, CFG) is None
-    back("PRG", 3, 1900, conn=conn)
-    assert returns.make_trip(conn, deal, CFG)["back"]["price_czk"] == 1900
+    back("PRG", 3, 1700, conn=conn)
+    assert returns.make_trip(conn, deal, CFG)["back"]["price_czk"] == 1700
 
 
 def test_hit_by_total_discount():

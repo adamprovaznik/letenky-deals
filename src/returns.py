@@ -176,11 +176,11 @@ def make_trip(conn, deal, cfg, stay=None):
     Vrací slovník s cenami a odkazy, nebo None, když cestu zpět neznáme nebo je moc drahá."""
     row = deal["row"]
     # Cesta zpět je "moc drahá", když stojí víc než obvyklý let tam (pak to není výhodný výlet).
-    # Když obvyklou cenu neznáme, platí pevný limit z config.yaml.
+    # Když obvyklou cenu neznáme: víc než N× cena letu tam (N v config.yaml) – škáluje se s trasou.
     if deal["usual"] is not None:
         max_back = deal["usual"]
     else:
-        max_back = cfg["returns"]["max_back_price_czk"]
+        max_back = row["price_czk"] * cfg["returns"]["max_back_times_out"]
 
     if stay is None:
         # 1) obvyklá délka pobytu podle ceny letu tam

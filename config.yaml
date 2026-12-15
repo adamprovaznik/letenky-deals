@@ -73,7 +73,7 @@ returns:                     # hledání cesty zpět (Ryanair, zdarma)
   max_deals: 30              # cestu zpět hledat jen u nejlepších N dealů (podle skóre)
   stay_chunks: [[1, 3], [4, 7], [8, 14]]   # úseky pobytu ve dnech; 1 úsek = 1 dotaz na Ryanair
   refresh_hours: 20          # stejný úsek znovu hledat nejdřív po tolika hodinách
-  max_back_price_czk: 2000   # cestu zpět dražší než obvyklý let tam neukazovat; když obvyklou cenu neznáme, platí tento limit
+  max_back_times_out: 3      # cestu zpět dražší než obvyklý let tam neukazovat; když obvyklou cenu neznáme: dražší než 3× let tam
   pause_seconds: [1, 3]
 
 hits:                        # 🔥 hity = celý výlet tam + zpět výrazně pod obvyklou cenou
