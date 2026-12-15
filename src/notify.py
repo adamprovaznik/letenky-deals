@@ -83,9 +83,18 @@ def subject(hits, deals, notices):
     extreme = sum(1 for r in deals if r["extreme"])
     if extreme:
         parts.append(f"🚨 {extreme}× sleva 90 %+")
-    if hits:
+    # čeština: 1 hit, 2–4 hity, 5+ hitů
+    if len(hits) == 1:
+        parts.append("🔥 1 hit")
+    elif 2 <= len(hits) <= 4:
+        parts.append(f"🔥 {len(hits)} hity")
+    elif hits:
         parts.append(f"🔥 {len(hits)} hitů")
-    if deals:
+    if len(deals) == 1:
+        parts.append("1 nový deal")
+    elif 2 <= len(deals) <= 4:
+        parts.append(f"{len(deals)} nové dealy")
+    elif deals:
         parts.append(f"{len(deals)} nových dealů")
     if notices and not parts:
         parts.append("upozornění")
@@ -116,7 +125,7 @@ def hit_line(r):
     e = html.escape
     weekend = " 🗓️" if r["weekend"] else ""
     line = (f"🔥{weekend} <b>{e(r['destination_name'])}</b> ({e(r['country'])}) · "
-            f"{r['dep_date']} – {r['back_date']} ({r['nights']} nocí) · <b>celkem {r['total']} Kč</b>")
+            f"{r['dep_date']} – {r['back_date']} (nocí: {r['nights']}) · <b>celkem {r['total']} Kč</b>")
     if r["trip_discount"] is not None:
         line += f" (−{r['trip_discount']} %)"
     line += (f"<br>&nbsp;&nbsp;&nbsp;tam {e(r['origin'])} {r['price']} Kč {link(r['url'], 'Koupit')}"

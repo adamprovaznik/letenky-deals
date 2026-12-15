@@ -38,7 +38,7 @@ def test_email_content():
     body = notify.build_html(hits, deals, notices)
     assert "Barcelona" in body and "1050 Kč" in body
     assert "https://www.ryanair.com/" in body                    # odkaz na cestu zpět
-    assert notify.subject(hits, deals, notices) == "✈️ Letenky Deals: 🔥 1 hitů, 1 nových dealů"
+    assert notify.subject(hits, deals, notices) == "✈️ Letenky Deals: 🔥 1 hit, 1 nový deal"
 
 
 def test_extreme_first_and_in_subject():

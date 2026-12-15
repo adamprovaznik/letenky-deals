@@ -131,7 +131,7 @@ def show_hit(r):
             f"### 🔥 {r['destination_name']} ({r['country']}){weekend}\n"
             f"**{r['origin']} → {r['destination']}** {r['day']} {r['dep_date']} {r['dep_time']} · "
             f"{r['price']} Kč · {r['airline']}  \n"
-            f"**zpět do {r['back_to']}** {r['back_date']} · {r['back_price']} Kč · {r['nights']} nocí  \n"
+            f"**zpět do {r['back_to']}** {r['back_date']} · {r['back_price']} Kč · nocí: {r['nights']}  \n"
             f"**celkem {r['total']} Kč** (vč. cesty na letiště)"
             + (f" · −{r['trip_discount']} %" if r["trip_discount"] is not None else "")
             + f"  \n<small>cena ověřena {local_time(r['checked'])}</small>",
