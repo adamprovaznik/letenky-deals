@@ -242,13 +242,13 @@ def find_hits(conn, cfg, today, found=None):
 
 
 def print_hits(hits):
-    print(f"\n=== 🔥 {len(hits)} hitů ===")
+    print(f"\n=== 🔥 hity: {len(hits)} ===")
     for t in hits:
         row = t["deal"]["row"]
         back = t["back"]
         line = "🗓️" if t["weekend"] else ""
         line += (f"🔥 {row['origin']} → {row['destination']} {row['destination_name'] or ''}"
-                f" · {row['dep_date']} – {back['dep_date']} ({t['nights']} dní)"
+                f" · {row['dep_date']} – {back['dep_date']} (nocí: {t['nights']})"
                 f" · tam {row['price_czk']} Kč + zpět do {back['to_airport']} {back['price_czk']} Kč"
                 f" · celkem {t['total']} Kč")
         if t["discount"] is not None:
