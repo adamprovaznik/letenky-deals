@@ -115,8 +115,6 @@ def deal_line(r):
     line += f" · {r['day']} {r['dep_date']} {e(r['dep_time'])} · <b>{r['price']} Kč</b>"
     if r["discount"] is not None:
         line += f" (obvykle {r['usual']} Kč, −{r['discount']} %)"
-    if r["transfer"]:
-        line += f" · +{r['transfer']} Kč cesta na {e(r['origin'])}"
     line += f" · {e(r['airline'])} · {link(r['url'], 'Koupit')}"
     if r["back_price"] is not None:
         line += (f"<br>&nbsp;&nbsp;&nbsp;zpět {r['back_date']} do {e(r['back_to'])} {r['back_price']} Kč"
