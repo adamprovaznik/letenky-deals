@@ -157,3 +157,11 @@ def status(conn):
     counts = {table: conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
               for table in ["deals", "price_history", "route_daily", "returns"]}
     return {"runs": runs, "counts": counts}
+
+
+def destination_names(conn):
+    """Všechny destinace v databázi pro výběr ⭐ oblíbených: {kód: název}, např. {"BCN": "Barcelona"}."""
+    names = {}
+    for row in conn.execute("SELECT destination, MAX(destination_name) FROM deals GROUP BY destination"):
+        names[row[0]] = row[1] or row[0]
+    return names

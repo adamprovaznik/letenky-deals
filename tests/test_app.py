@@ -69,3 +69,14 @@ def test_app_weather_tab(db_file):
     assert len(at.dataframe) >= 1
     at.radio[0].set_value("🎚️ Vlastní rozsah").run()
     assert not at.exception
+
+
+def test_app_favorites_from_url(db_file):
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["fav"] = "GDN,XXX"                 # XXX v databázi není -> ignorovat
+    at.run()
+    assert not at.exception
+    assert at.sidebar.multiselect[0].value == ["GDN"]
+    at.sidebar.checkbox[1].set_value(True).run()       # jen ⭐ oblíbené
+    assert not at.exception
+    assert any("GDN" in str(c.value) for c in at.caption)  # řádek pro Secret FAVORITES
