@@ -23,7 +23,7 @@ on:
   workflow_dispatch:          # ruční spuštění tlačítkem "Run workflow"
     inputs:
       mode:
-        description: "free = jen Ryanair (e-mail jen při 🚨), full = + SerpApi (6 hledání) a souhrnný e-mail"
+        description: "free = jen Ryanair (e-mail jen při slevě 90 %+), full = + SerpApi (6 hledání) a souhrnný e-mail"
         type: choice
         options: [free, full]
         default: free
