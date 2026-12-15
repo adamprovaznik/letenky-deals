@@ -49,12 +49,17 @@ def deal_row(deal, trip):
         "favorite": deal["favorite"],
         "extreme": deal["extreme"],
         # cesta zpět (None = nenašli jsme)
-        "back_date": None, "back_to": None, "back_price": None, "nights": None,
-        "total": None, "trip_discount": None, "weekend": False, "url_back": None, "url_google": None,
+        "back_date": None, "back_day": None, "back_time": None, "back_to": None, "back_price": None,
+        "nights": None, "flights_total": None,   # letenky tam + zpět (bez cesty na letiště) – ukazuje se
+        "total": None,                           # i s cestou na letiště a zpět domů – jen pro řazení hitů
+        "trip_discount": None, "weekend": False, "url_back": None, "url_google": None,
     }
     if trip is not None:
         result.update({
             "back_date": trip["back"]["dep_date"],
+            "back_day": DAY_NAMES[date.fromisoformat(trip["back"]["dep_date"]).weekday()],
+            "back_time": trip["back"]["dep_time"] or "",
+            "flights_total": row["price_czk"] + trip["back"]["price_czk"],
             "back_to": trip["back"]["to_airport"],
             "back_price": trip["back"]["price_czk"],
             "nights": trip["nights"],

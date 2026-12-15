@@ -25,7 +25,7 @@ SORTS = {
     "Sleva %": ("discount", False),
     "Cena tam ↑": ("price", True),
     "Cena tam ↓": ("price", False),
-    "Celkem tam + zpět ↑": ("total", True),
+    "Celkem tam + zpět ↑": ("flights_total", True),
     "Ušetřeno": ("saved", False),
     "Odlet nejdřív": ("dep_date", True),
     "Vzdálenost: blízko → daleko": ("km", True),
@@ -41,7 +41,7 @@ COLUMNS = {
     "price": "Cena Kč", "usual": "Obvykle Kč", "discount": "Sleva %", "saved": "Ušetřeno Kč",
     "transfer": "Cesta na letiště Kč", "km": "km", "airline": "Aerolinka",
     "back_date": "Zpět", "back_to": "Zpět do", "back_price": "Zpět Kč", "nights": "Nocí",
-    "total": "Celkem Kč", "score": "Skóre", "checked": "Cena ověřena",
+    "flights_total": "Celkem Kč", "score": "Skóre", "checked": "Cena ověřena",
     "url": "Koupit tam", "url_back": "Koupit zpět",
 }
 
@@ -51,7 +51,7 @@ WEATHER_COLUMNS = {
     "temp_icon": "", "temp": "°C", "destination_name": "Kam", "country": "Země", "km_prague": "km z Prahy",
     "origin": "Odkud", "dep_date": "Odlet", "day": "Den", "price": "Cena Kč", "discount": "Sleva %",
     "transfer": "Cesta na letiště Kč", "back_date": "Zpět", "back_to": "Zpět do", "back_price": "Zpět Kč",
-    "total": "Celkem Kč", "url": "Koupit tam", "url_back": "Koupit zpět",
+    "flights_total": "Celkem Kč", "url": "Koupit tam", "url_back": "Koupit zpět",
 }
 
 
@@ -135,26 +135,51 @@ def show_table(rows):
     )
 
 
+def nice_date(day_name, iso):
+    """'po', '2027-01-11' -> 'po 11. 1. 2027'."""
+    d = datetime.fromisoformat(iso)
+    return f"{day_name} {d.day}. {d.month}. {d.year}"
+
+
 def show_hit(r):
+    """Karta 🔥 hitu: vlevo let tam a zpět, vpravo velká cena letenek."""
     with st.container(border=True):
-        weekend = " 🗓️ víkend" if r["weekend"] else ""
-        if r["temp"] is not None:
-            weekend += f" {r['temp_icon']} {round(r['temp'])} °C"
-        st.markdown(
-            f"### 🔥 {r['destination_name']} ({r['country']}){weekend}\n"
-            f"**{r['origin']} → {r['destination']}** {r['day']} {r['dep_date']} {r['dep_time']} · "
-            f"{r['price']} Kč · {r['airline']}  \n"
-            f"**zpět do {r['back_to']}** {r['back_date']} · {r['back_price']} Kč · nocí: {r['nights']}  \n"
-            f"**celkem {r['total']} Kč** (vč. cesty na letiště)"
-            + (f" · −{r['trip_discount']} %" if r["trip_discount"] is not None else "")
-            + f"  \n<small>cena ověřena {local_time(r['checked'])}</small>",
-            unsafe_allow_html=True,
-        )
-        cols = st.columns(3)
-        cols[0].link_button("Koupit tam", r["url"])
-        cols[1].link_button("Koupit zpět", r["url_back"])
-        if r["url_google"]:
-            cols[2].link_button("Google Flights (tam + zpět)", r["url_google"])
+        left, right = st.columns([3, 1])
+        with left:
+            title = f"🔥 {r['destination_name']} ({r['country']})"
+            if r["weekend"]:
+                title += " · 🗓️ víkend"
+            if r["temp"] is not None:
+                title += f" · {r['temp_icon']} {round(r['temp'])} °C"
+            st.markdown(f"### {title}")
+            st.markdown(
+                f"**Tam** {r['origin']} → {r['destination']} · {nice_date(r['day'], r['dep_date'])} "
+                f"{r['dep_time']} · {r['airline']} · **{r['price']} Kč**  \n"
+                f"**Zpět** {r['destination']} → {r['back_to']} · {nice_date(r['back_day'], r['back_date'])} "
+                f"{r['back_time']} · Ryanair · **{r['back_price']} Kč**  \n"
+                f"nocí: {r['nights']}"
+            )
+            cols = st.columns(3)
+            cols[0].link_button("Koupit tam", r["url"], width="stretch")
+            cols[1].link_button("Koupit zpět", r["url_back"], width="stretch")
+            if r["url_google"]:
+                cols[2].link_button("Google Flights", r["url_google"], width="stretch")
+        with right:
+            discount = ""
+            if r["trip_discount"] is not None:
+                discount = (f'<div style="font-size:1.1rem;font-weight:600;color:#21c354;">'
+                            f'−{r["trip_discount"]} % oproti obvyklé ceně</div>')
+            st.markdown(
+                '<div style="text-align:right;">'
+                '<div style="font-size:0.9rem;opacity:0.7;">letenky tam + zpět</div>'
+                f'<div style="font-size:2.8rem;font-weight:800;line-height:1.1;color:#ff4b4b;">'
+                f'{r["flights_total"]} Kč</div>'
+                f'{discount}'
+                f'<div style="font-size:0.75rem;opacity:0.5;margin-top:0.6rem;">'
+                f'cena ověřena {local_time(r["checked"])}</div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
 
 
 def main():
