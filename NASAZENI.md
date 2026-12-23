@@ -56,7 +56,7 @@ Repo → **Settings** → **Secrets and variables** → **Actions** → **New re
    - samé chyby → Ryanair GitHub blokuje → napiš Claudovi, přepneme Ryanair na notebook
 3. V repu přibude větev **`data`** se souborem `deals.db`.
 4. Pak zkus `full` (stojí 6 hledání SerpApi a pošle e-mail).
-5. Dál už to běží samo 4× denně: 8:17 full (e-mail se souhrnem), 12:17 / 16:17 / 20:17 free (e-mail jen když je nový 🚨 deal). V létě o hodinu později.
+5. Dál už to běží samo. Workflow startuje každé 2 hodiny, ale stahuje jen asi 4–5× denně: první běh po 7:00 je full (SerpApi + e-mail se souhrnem, max 1× denně), další free (e-mail jen když je nový 🚨 deal), a když Ryanair běžel před méně než 5 h, běh hned skončí. GitHub rozvrhy zpožďuje i o hodiny – proto to rozhoduje appka podle databáze, ne čas v rozvrhu.
 6. Když některý zdroj 3 běhy po sobě nic nestáhne, přijde v ranním e-mailu ⚠️ upozornění.
 
 ## 5. Web online (Streamlit Community Cloud)

@@ -78,8 +78,12 @@ returns:                     # hledání cesty zpět (Ryanair, zdarma)
 
 climate:                     # 🌡️ průměrné teploty v destinacích (Open-Meteo, zdarma, bez klíče)
   enabled: true
-  max_new_per_run: 25        # max nových destinací za běh (každá se stahuje jen 1×)
-  pause_seconds: [1, 2]
+  max_new_per_run: 15        # max nových destinací za běh (každá se stahuje jen 1×)
+  pause_seconds: [3, 5]      # Open-Meteo omezuje dotazy ze sdílených serverů GitHubu -> pomalu
+
+schedule:                    # automatické běhy na GitHubu (workflow startuje každé 2 h, rozhoduje src/plan_run.py)
+  full_from_hour_utc: 6      # první běh dne od 6:00 UTC (7:00 Praha) = "full": SerpApi + souhrnný e-mail
+  min_hours_between_runs: 5  # Ryanair nejvýš 1× za 5 h -> asi 4–5 běhů denně
 
 hits:                        # 🔥 hity = celý výlet tam + zpět výrazně pod obvyklou cenou
   min_discount_pct: 70

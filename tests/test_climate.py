@@ -61,3 +61,26 @@ def test_fetch_climate_disabled():
     conn = setup([google_deal()])
     cfg = dict(CLIMATE_CFG, climate={"enabled": False, "max_new_per_run": 25, "pause_seconds": [0, 0]})
     assert climate.fetch_climate(conn, cfg, TODAY, get=lambda *a: 1 / 0) == 0
+
+
+def test_fetch_climate_also_other_destinations():
+    conn = setup([google_deal()])                      # platný deal jen do BCN
+    db.save_deals(conn, [google_deal(destination="AGP", price_czk=2900)], CLIMATE_CFG)  # ne-deal do AGP
+    got = []
+    climate.fetch_climate(conn, CLIMATE_CFG, TODAY, get=lambda lat, lng, today: got.append(1) or {11: 20.0})
+    assert db.airports_with_climate(conn) == {"BCN", "AGP"}   # teplotu má i destinace mimo dealy
+
+
+def test_fetch_climate_stops_at_rate_limit():
+    import requests
+    conn = setup([google_deal(destination=c) for c in ["BCN", "AGP", "MAD"]])
+    calls = []
+
+    def limited(lat, lng, today):
+        calls.append(1)
+        response = requests.Response()
+        response.status_code = 429
+        raise requests.HTTPError("429 Too Many Requests", response=response)
+
+    assert climate.fetch_climate(conn, CLIMATE_CFG, TODAY, get=limited) == 0
+    assert len(calls) == 1                             # hned po prvním 429 konec

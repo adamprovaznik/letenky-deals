@@ -1,12 +1,12 @@
 # Automatické stahování dealů. Běží na serverech GitHubu podle rozvrhu (cron je v UTC!).
 #
-# Praha v zimě = UTC+1, v létě = UTC+2 -> v létě poběží vše o hodinu později. Nevadí.
-#   07:17 UTC = 8:17 Praha  -> "full": SerpApi + Ryanair + cesta zpět + e-mail
-#   ostatní                 -> "free": jen Ryanair + cesta zpět (zdarma)
-#     11:17, 15:17, 19:17 UTC = 12:17, 16:17, 20:17 Praha
-#   + "free" běh pošle e-mail jen když je nový 🚨 deal (sleva 90 %+), jinak počká na ráno.
-#
-# Proč jen 4× denně: CLAUDE.md (Ryanair šetřit) + méně minut Actions. Ceny se tak rychle nemění.
+# GitHub spouští rozvrhy nespolehlivě (běhy chodí o hodiny později nebo vypadnou). Proto workflow
+# startuje každé 2 hodiny a o tom, co se má stát, rozhoduje src/plan_run.py podle databáze:
+#   "full" = první běh dne po 6:00 UTC (7:00 Praha): SerpApi + Ryanair + cesta zpět + souhrnný e-mail
+#            -> SerpApi nejvýš 1× denně
+#   "skip" = Ryanair běžel před méně než 5 h -> nic se nestahuje (Ryanair šetříme, CLAUDE.md)
+#   "free" = jinak: jen Ryanair + cesta zpět; e-mail jen když je nový 🚨 deal (sleva 90 %+)
+# Výsledek: asi 4–5 skutečných běhů denně. Minuty Actions ve veřejném repu nic nestojí.
 # Proč :17 a ne :00: v celou hodinu GitHub spouští tisíce rozvrhů a běhy se zpožďují nebo vypadnou.
 #
 # Databáze se drží ve zvláštní větvi "data" (1 soubor deals.db, 1 commit – přepisuje se),
@@ -18,8 +18,7 @@ name: Stahování dealů
 
 on:
   schedule:
-    - cron: "17 7 * * *"
-    - cron: "17 11,15,19 * * *"
+    - cron: "17 */2 * * *"    # každé 2 hodiny; co se opravdu stane, rozhodne krok "Režim běhu"
   workflow_dispatch:          # ruční spuštění tlačítkem "Run workflow"
     inputs:
       mode:
@@ -77,14 +76,14 @@ jobs:
         id: mode
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "Ruční spuštění: ${{ inputs.mode }}"
             echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "17 7 * * *" ]; then
-            echo "mode=full" >> "$GITHUB_OUTPUT"
           else
-            echo "mode=free" >> "$GITHUB_OUTPUT"
+            python -m src.plan_run      # full / free / skip podle databáze
           fi
 
       - name: Stáhnout dealy
+        if: steps.mode.outputs.mode != 'skip'
         timeout-minutes: 15        # knihovna Ryanairu nemá časový limit spojení -> kdyby visela, tady to utneme
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
@@ -96,6 +95,7 @@ jobs:
           fi
 
       - name: Cesta zpět (Ryanair)
+        if: steps.mode.outputs.mode != 'skip'
         timeout-minutes: 8
         continue-on-error: true     # když Ryanair spadne, databázi stejně uložíme
         env:
@@ -103,11 +103,13 @@ jobs:
         run: python -m src.returns
 
       - name: Teploty v destinacích (Open-Meteo)
+        if: steps.mode.outputs.mode != 'skip'
         timeout-minutes: 5
         continue-on-error: true     # bez teplot se jen nezobrazí filtr teplo / zima
         run: python -m src.climate
 
       - name: E-mail
+        if: steps.mode.outputs.mode != 'skip'
         timeout-minutes: 3
         continue-on-error: true
         env:
@@ -137,7 +139,7 @@ jobs:
 
       - name: Uložit databázi do větve data
         timeout-minutes: 3
-        if: always() && hashFiles('data/deals.db') != ''
+        if: always() && steps.mode.outputs.mode != 'skip' && hashFiles('data/deals.db') != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

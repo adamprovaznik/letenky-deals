@@ -1,8 +1,10 @@
 """Teplota v destinaci: průměrná denní maximální teplota po měsících (pro filtr 🌡️ teplo / zima).
 
-Odkud: Open-Meteo (zdarma, bez klíče) – denní maxima za poslední 2 celé roky -> průměr za každý měsíc.
+Odkud: Open-Meteo (zdarma, bez klíče) – denní maxima za poslední celý rok -> průměr za každý měsíc.
 Klima se nemění -> každá destinace se stáhne jen JEDNOU a uloží do tabulky climate.
+Nejdřív destinace platných dealů, pak všechny ostatní z databáze (ať má teplotu každá).
 Za jeden běh max N nových destinací (config.yaml), ať jsme k Open-Meteo ohleduplní.
+Když Open-Meteo odpoví "moc dotazů" (HTTP 429), běh hned skončí a pokračuje se příště.
 Souřadnice letišť bere z knihovny Ryanairu (soubor s 9 000+ letišti, je v počítači, nic se nestahuje).
 
 Spuštění:
@@ -66,12 +68,13 @@ def monthly_averages(daily):
 
 
 def download(lat, lng, today):
-    """Stáhne denní maxima za poslední 2 celé roky a vrátí {měsíc: průměr °C}."""
+    """Stáhne denní maxima za poslední celý rok a vrátí {měsíc: průměr °C}.
+    (1 rok místo víc let: Open-Meteo počítá dlouhé dotazy jako víc dotazů -> méně narážíme na limit)"""
     year = date.fromisoformat(today).year
     params = {
         "latitude": lat,
         "longitude": lng,
-        "start_date": f"{year - 2}-01-01",
+        "start_date": f"{year - 1}-01-01",
         "end_date": f"{year - 1}-12-31",
         "daily": "temperature_2m_max",
         "timezone": "GMT",
@@ -93,10 +96,13 @@ def fetch_climate(conn, cfg, today, get=None):
     airports = load_airports()
     known = db.airports_with_climate(conn)
 
-    # destinace podle pořadí dealů (find_deals je seřazené podle skóre), každá jen jednou
+    # 1) destinace platných dealů (find_deals je seřazené podle skóre), 2) pak všechny ostatní z databáze
     wanted = []
     for d in find_deals(conn, cfg, today):
         code = d["row"]["destination"]
+        if code not in known and code not in wanted and code in airports:
+            wanted.append(code)
+    for (code,) in conn.execute("SELECT DISTINCT destination FROM deals ORDER BY destination"):
         if code not in known and code not in wanted and code in airports:
             wanted.append(code)
 
@@ -108,6 +114,11 @@ def fetch_climate(conn, cfg, today, get=None):
         try:
             temps = get(airport.lat, airport.lng, today)
         except Exception as e:
+            # Open-Meteo hlásí "moc dotazů" -> hned skončit, příští běh pokračuje (limit neobcházet)
+            response = getattr(e, "response", None)
+            if response is not None and response.status_code == 429:
+                print("Teploty: Open-Meteo hlásí moc dotazů (429) -> končím, pokračuje se příště")
+                break
             errors += 1
             print(f"Teploty {code}: chyba ({type(e).__name__})")
             if errors >= MAX_ERRORS:
@@ -118,7 +129,7 @@ def fetch_climate(conn, cfg, today, get=None):
         done += 1
         if pause_to > 0:
             time.sleep(random.uniform(pause_from, pause_to))  # pauza, ať Open-Meteo nezatěžujeme
-    print(f"Teploty: {done} nových destinací, zbývá {max(0, len(wanted) - done)}")
+    print(f"Teploty: {done} nových destinací, zbývá {len(wanted) - done}")
     return done
 
 
