@@ -1,6 +1,7 @@
 """Krok 6: denní e-mail se souhrnem nových (nebo zlevněných) dealů a 🔥 hitů.
 
-Každý deal/hit přijde jen jednou; znovu jen když zlevní. Když není nic nového, e-mail neodejde.
+Každý deal/hit přijde jen jednou; znovu jen když zlevní. Za destinaci jen nejlevnější deal
+a stejná destinace znovu až po 7 dnech, pokud mezitím nezlevní o 10 %+ (config.yaml: email). Když není nic nového, e-mail neodejde.
 Upozornění (např. vyčerpané SerpApi) přijde vždy, ale jen 1× za měsíc.
 
 Nastavení v .env (lokálně) / GitHub Secrets:
@@ -18,7 +19,7 @@ import html
 import os
 import smtplib
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -48,10 +49,34 @@ def is_new(conn, key, price):
     return row is None or price < row["price_czk"]
 
 
+def sent_recently(conn, cfg, destination, price, today):
+    """Pravidlo 2: True, když tahle destinace přišla v e-mailu za posledních N dní
+    a teď není aspoň o X % levnější než nejlevnější, co tehdy přišlo."""
+    days = cfg["email"]["same_destination_days"]
+    since = (date.fromisoformat(today) - timedelta(days=days)).isoformat()
+    row = conn.execute(
+        """SELECT MIN(a.price_czk) FROM alerts_sent a JOIN deals d ON a.key = 'deal:' || d.id
+           WHERE d.destination = ? AND a.sent_at >= ?""",
+        (destination, since),
+    ).fetchone()
+    if row[0] is None:
+        return False                       # za posledních N dní nepřišla -> poslat
+    limit = row[0] * (1 - cfg["email"]["cheaper_again_pct"] / 100)
+    return price > limit                   # není o X % levnější -> neposílat
+
+
 def collect(conn, cfg, today, only_extreme=False):
     """Vrátí (hity, dealy, upozornění) k odeslání – jen nové nebo zlevněné.
     only_extreme=True (běhy přes den): jen nové 🚨 dealy, hity a upozornění počkají na ranní e-mail."""
     deals = [r for r in web_data.deal_rows(conn, cfg, today) if is_new(conn, deal_key(r), r["price"])]
+    # pravidlo 2: destinace z posledních 7 dní znovu jen když zlevnila o 10 %+ (🚨 extrémní vždy)
+    deals = [r for r in deals if r["extreme"] or not sent_recently(conn, cfg, r["destination"], r["price"], today)]
+    # pravidlo 1: za každou destinaci jen nejlevnější deal (ostatní termíny jsou na webu)
+    cheapest = {}
+    for r in deals:
+        if r["destination"] not in cheapest or r["price"] < cheapest[r["destination"]]["price"]:
+            cheapest[r["destination"]] = r
+    deals = [r for r in deals if cheapest[r["destination"]] is r]
     if only_extreme:
         return [], [r for r in deals if r["extreme"]][:MAX_DEALS], []
     hits = [r for r in web_data.hit_rows(conn, cfg, today) if is_new(conn, hit_key(r), r["total"])]
@@ -81,8 +106,8 @@ def mark_sent(conn, hits, deals, notices, sent_at):
 
 def subject(hits, deals, notices):
     parts = []
-    hit_ids = [r["id"] for r in hits]
-    deals = [r for r in deals if r["id"] not in hit_ids]   # deal už ukázaný jako hit nepočítat 2×
+    hit_places = [r["destination"] for r in hits]
+    deals = [r for r in deals if r["destination"] not in hit_places]   # destinace už je mezi hity -> nepočítat 2×
     extreme = sum(1 for r in deals if r["extreme"])
     if extreme:
         parts.append(f"🚨 {extreme}× sleva 90 %+")
@@ -225,9 +250,9 @@ def build_html(hits, deals, notices):
     parts = ['<div style="font-family:Arial,sans-serif;font-size:14px;max-width:640px;">']
     for n in notices:
         parts.append(f'<p style="background:#fff3cd;padding:8px;">⚠️ {html.escape(n["text"])}</p>')
-    # deal, který už je mezi hity (stejný let tam), podruhé neukazovat
-    hit_ids = [r["id"] for r in hits]
-    deals = [r for r in deals if r["id"] not in hit_ids]
+    # destinace, která už je mezi hity, se mezi dealy neopakuje (1 karta na destinaci)
+    hit_places = [r["destination"] for r in hits]
+    deals = [r for r in deals if r["destination"] not in hit_places]
     # skupiny podle teploty v destinaci (Teplo, Příjemně, Chladno, neznámá); v každé nejdřív hity, pak dealy
     for i in range(len(climate.CATEGORIES) + 1):
         group_hits = [r for r in hits if temperature_group(r) == i]

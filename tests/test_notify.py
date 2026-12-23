@@ -160,3 +160,21 @@ def test_email_unknown_usual_price():
     hits, deals, notices = notify.collect(conn, CFG, TODAY)
     deals[0]["usual"] = None                     # obvyklou cenu zatím neznáme
     assert "obvyklá cena<br>zatím neznámá" in notify.build_html([], deals, [])
+
+
+def test_rule1_one_deal_per_destination():
+    from datetime import date
+    conn = setup([google_deal(), google_deal(dep_date=date(2026, 11, 29), price_czk=550)])
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    assert [r["price"] for r in deals] == [550]                   # jen nejlevnější do BCN
+
+
+def test_rule2_same_destination_again_only_when_10_pct_cheaper():
+    from datetime import date
+    conn = setup([google_deal()])                                 # BCN za 600 Kč
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    notify.mark_sent(conn, hits, deals, notices, RUN1.isoformat())
+    db.save_deals(conn, [google_deal(dep_date=date(2026, 11, 29), price_czk=570)], CFG)   # jen −5 %
+    assert notify.collect(conn, CFG, TODAY)[1] == []
+    db.save_deals(conn, [google_deal(dep_date=date(2026, 11, 30), price_czk=500)], CFG)   # −17 %
+    assert [r["price"] for r in notify.collect(conn, CFG, TODAY)[1]] == [500]

@@ -85,6 +85,10 @@ schedule:                    # automatické běhy na GitHubu (workflow startuje 
   full_from_hour_utc: 6      # první běh dne od 6:00 UTC (7:00 Praha) = "full": SerpApi + souhrnný e-mail
   min_hours_between_runs: 5  # Ryanair nejvýš 1× za 5 h -> asi 4–5 běhů denně
 
+email:                       # ranní e-mail – ať chodí méně dealů, ale nových
+  same_destination_days: 7   # destinace, která přišla, znovu až po tolika dnech…
+  cheaper_again_pct: 10      # …nebo dřív, když je aspoň o tolik % levnější (🚨 90 %+ přijde vždy)
+
 hits:                        # 🔥 hity = celý výlet tam + zpět výrazně pod obvyklou cenou
   min_discount_pct: 70
   max_hits: 10

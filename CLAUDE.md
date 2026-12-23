@@ -13,7 +13,8 @@ PLAN.md má přednost před starším textem níže (zdroje, letiště, hosting,
 | `src/returns.py` | cesta zpět (Ryanair) + 🔥 hity | `python -m src.returns [--hits]` |
 | `src/climate.py` | průměrné teploty destinací po měsících (Open-Meteo, 1× na destinaci) → filtr 🌡️ | `python -m src.climate` |
 | `src/plan_run.py` | režim automatického běhu: full (1× denně) / free / skip (Ryanair < 5 h) | `python -m src.plan_run` |
-| `src/notify.py` | denní e-mail (Gmail) | `python -m src.notify [--dry-run] [--only-extreme]` |
+| `src/places.py` | kontinent (ze souboru letišť) a typ místa (ruční seznam: moře, jezero, hory, poušť, město) | – |
+| `src/notify.py` | denní e-mail (Gmail), skupiny podle teploty, 1 deal na destinaci, destinace znovu po 7 dnech / −10 % | `python -m src.notify [--dry-run] [--only-extreme]` |
 | `src/web_data.py` + `app.py` | web (Streamlit) | `streamlit run app.py` |
 | `src/czech_calendar.py` | svátky, víkendové výlety | – |
 | `src/db.py` | SQLite: deals, price_history, runs, route_daily, returns, return_searches, alerts_sent, notices, climate | – |

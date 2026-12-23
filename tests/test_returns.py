@@ -28,6 +28,7 @@ CFG = {
     "returns": {"enabled": True, "max_deals": 30, "stay_chunks": [[1, 3], [4, 7], [8, 14]],
                 "refresh_hours": 20, "pause_seconds": [0, 0], "max_back_times_out": 3},
     "hits": {"min_discount_pct": 70, "max_hits": 10},
+    "email": {"same_destination_days": 7, "cheaper_again_pct": 10},
 }
 
 
