@@ -24,7 +24,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from src import db, web_data
+from src import climate, db, web_data
 from src.config import load_config
 
 DB_PATH = Path(__file__).parent.parent / "data" / "deals.db"
@@ -81,6 +81,8 @@ def mark_sent(conn, hits, deals, notices, sent_at):
 
 def subject(hits, deals, notices):
     parts = []
+    hit_ids = [r["id"] for r in hits]
+    deals = [r for r in deals if r["id"] not in hit_ids]   # deal už ukázaný jako hit nepočítat 2×
     extreme = sum(1 for r in deals if r["extreme"])
     if extreme:
         parts.append(f"🚨 {extreme}× sleva 90 %+")
@@ -103,54 +105,138 @@ def subject(hits, deals, notices):
 
 
 def link(url, text):
-    return f'<a href="{html.escape(url)}">{html.escape(text)}</a>'
+    """Odkaz jako malé modré tlačítko."""
+    return (f'<a href="{html.escape(url)}" style="background:#1a73e8;color:#ffffff;text-decoration:none;'
+            f'padding:4px 10px;border-radius:4px;font-size:13px;">{html.escape(text)}</a>')
 
 
-def deal_line(r):
-    """Jeden řádek dealu jako HTML."""
+def kc(number):
+    """1050 -> '1 050 Kč' (mezera mezi tisíci, ať se číslo dobře čte)."""
+    return f"{number:,} Kč".replace(",", " ")
+
+
+def nice_date(r, prefix):
+    """'po 12. 1. 6:15' z dep_date / back_date (prefix 'dep' nebo 'back')."""
+    if prefix == "dep":
+        d, day, time = r["dep_date"], r["day"], r["dep_time"]
+    else:
+        d, day, time = r["back_date"], r["back_day"], r["back_time"]
+    text = f"{day} {int(d[8:10])}. {int(d[5:7])}."
+    if time:
+        text += f" {time}"
+    return text
+
+
+def card(r, is_hit):
+    """Jedna karta (hit nebo deal) jako HTML tabulka – tabulky fungují ve všech poštovních programech.
+    Vlevo: kam, kdy, odkazy. Vpravo: velká cena, obvyklá cena a sleva."""
     e = html.escape
-    line = f"{r['icon']} <b>{e(r['origin'])} → {e(r['destination_name'])}</b> ({e(r['country'])})"
+
+    # --- vpravo: cena, obvyklá cena, sleva ---
+    if is_hit:
+        price = r["flights_total"]
+        price_label = "tam + zpět"
+        usual = None if r["usual"] is None else 2 * r["usual"]   # obvyklá cena tam + obvyklá zpět (odhad)
+    else:
+        price = r["price"]
+        price_label = "jen tam"
+        usual = r["usual"]
+    if usual is not None and usual > price:
+        discount = round((1 - price / usual) * 100)
+        right = (f'<div style="font-size:24px;font-weight:bold;color:#d93025;">{kc(price)}</div>'
+                 f'<div style="font-size:12px;color:#888;">{price_label}</div>'
+                 f'<div style="font-size:13px;color:#888;">obvykle <s>{kc(usual)}</s></div>'
+                 f'<div style="font-size:16px;font-weight:bold;color:#188038;">−{discount} %</div>')
+    else:
+        right = (f'<div style="font-size:24px;font-weight:bold;color:#d93025;">{kc(price)}</div>'
+                 f'<div style="font-size:12px;color:#888;">{price_label}</div>'
+                 f'<div style="font-size:12px;color:#888;">obvyklá cena<br>zatím neznámá</div>')
+
+    # --- vlevo: nadpis ---
+    if is_hit:
+        badge = "🔥 HIT"
+    elif r["extreme"]:
+        badge = "🚨"
+    else:
+        badge = "✈️"
+    title = f"{badge} <b style=\"font-size:16px;\">{e(r['destination_name'])}</b>"
+    if r["country"]:
+        title += f" <span style=\"color:#888;\">({e(r['country'])})</span>"
     if r.get("temp") is not None:
-        line += f" {r['temp_icon']} {round(r['temp'])} °C"
-    line += f" · {r['day']} {r['dep_date']} {e(r['dep_time'])} · <b>{r['price']} Kč</b>"
-    if r["discount"] is not None:
-        line += f" (obvykle {r['usual']} Kč, −{r['discount']} %)"
-    line += f" · {e(r['airline'])} · {link(r['url'], 'Koupit')}"
+        title += f" · {r['temp_icon']} {round(r['temp'])} °C"
+    if r["favorite"]:
+        title += " · ⭐"
+    if is_hit and r["weekend"]:
+        title += " · 🗓️ víkend"
+
+    # --- vlevo: řádky Tam / Zpět ---
+    rows = [f"<b>Tam:</b> {nice_date(r, 'dep')} z {e(r['origin'])}"]
+    if r["airline"]:
+        rows[0] += f" · {e(r['airline'])}"
     if r["back_price"] is not None:
-        line += (f"<br>&nbsp;&nbsp;&nbsp;zpět {r['back_date']} do {e(r['back_to'])} {r['back_price']} Kč"
-                 f" · letenky celkem <b>{r['flights_total']} Kč</b> · {link(r['url_back'], 'Koupit zpět')}")
-    return line
+        rows[0] += f" · {kc(r['price'])}"
+    rows[0] += " " + link(r["url"], "Koupit")
+    if r["back_price"] is not None:
+        rows.append(f"<b>Zpět:</b> {nice_date(r, 'back')} do {e(r['back_to'])} · {kc(r['back_price'])} "
+                    + link(r["url_back"], "Koupit"))
+        nights = f"{r['nights']} nocí"
+        if r["nights"] == 1:
+            nights = "1 noc"
+        elif 2 <= r["nights"] <= 4:
+            nights = f"{r['nights']} noci"
+        rows.append(f'<span style="color:#888;">{nights}</span>')
+    if is_hit and r["url_google"]:
+        rows.append(f'<a href="{e(r["url_google"])}" style="font-size:12px;">porovnat na Google Flights</a>')
+
+    left = f'<div style="margin-bottom:6px;">{title}</div>' + "".join(
+        f'<div style="margin:4px 0;">{row}</div>' for row in rows)
+    return ('<table width="100%" cellpadding="10" cellspacing="0" '
+            'style="border:1px solid #ddd;border-radius:8px;margin:0 0 10px 0;border-collapse:separate;">'
+            f'<tr><td valign="top">{left}</td>'
+            f'<td valign="top" align="right" width="130" style="white-space:nowrap;">{right}</td></tr></table>')
 
 
-def hit_line(r):
-    e = html.escape
-    weekend = " 🗓️" if r["weekend"] else ""
-    line = (f"🔥{weekend} <b>{e(r['destination_name'])}</b> ({e(r['country'])}) · "
-            f"{r['dep_date']} – {r['back_date']} (nocí: {r['nights']}) · "
-            f'<span style="font-size:18px;font-weight:bold;color:#d93025;">{r["flights_total"]} Kč</span>')
-    if r.get("temp") is not None:
-        line += f" · {r['temp_icon']} {round(r['temp'])} °C"
-    if r["trip_discount"] is not None:
-        line += f" (−{r['trip_discount']} %)"
-    line += (f"<br>&nbsp;&nbsp;&nbsp;tam {e(r['origin'])} {r['price']} Kč {link(r['url'], 'Koupit')}"
-             f" · zpět do {e(r['back_to'])} {r['back_price']} Kč {link(r['url_back'], 'Koupit')}")
-    if r["url_google"]:
-        line += " · " + link(r["url_google"], "Google Flights")
-    return line
+def temperature_group(r):
+    """Do které teplotní skupiny řádek patří: index v climate.CATEGORIES, bez teploty = poslední."""
+    if r.get("temp") is None:
+        return len(climate.CATEGORIES)
+    for i, (name, low, high, sign) in enumerate(climate.CATEGORIES):
+        if climate.in_range(r["temp"], low, high):
+            return i
+    return len(climate.CATEGORIES)
+
+
+def group_title(i):
+    if i == len(climate.CATEGORIES):
+        return "❓ Teplota zatím neznámá"
+    name, low, high, sign = climate.CATEGORIES[i]
+    if low is None:
+        return f"{sign} {name} (do {high} °C)"
+    if high is None:
+        return f"{sign} {name} ({low} °C a víc)"
+    return f"{sign} {name} ({low}–{high} °C)"
 
 
 def build_html(hits, deals, notices):
-    parts = ['<div style="font-family: Arial, sans-serif; font-size: 14px;">']
+    parts = ['<div style="font-family:Arial,sans-serif;font-size:14px;max-width:640px;">']
     for n in notices:
         parts.append(f'<p style="background:#fff3cd;padding:8px;">⚠️ {html.escape(n["text"])}</p>')
-    if hits:
-        parts.append("<h2>🔥 Hity (tam + zpět)</h2>")
-        parts += [f"<p>{hit_line(r)}</p>" for r in hits]
-    if deals:
-        parts.append("<h2>✈️ Nové dealy</h2>")
-        parts += [f"<p>{deal_line(r)}</p>" for r in deals]
-    parts.append('<p style="color:#888;font-size:12px;">Ceny se mohou změnit – před koupí ověř. '
-                 "Ceny jsou za letenky, bez cesty na letiště.</p></div>")
+    # deal, který už je mezi hity (stejný let tam), podruhé neukazovat
+    hit_ids = [r["id"] for r in hits]
+    deals = [r for r in deals if r["id"] not in hit_ids]
+    # skupiny podle teploty v destinaci (Teplo, Příjemně, Chladno, neznámá); v každé nejdřív hity, pak dealy
+    for i in range(len(climate.CATEGORIES) + 1):
+        group_hits = [r for r in hits if temperature_group(r) == i]
+        group_deals = [r for r in deals if temperature_group(r) == i]
+        if not group_hits and not group_deals:
+            continue
+        parts.append(f'<h2 style="margin:20px 0 8px 0;border-bottom:2px solid #eee;">{group_title(i)}</h2>')
+        parts += [card(r, is_hit=True) for r in group_hits]
+        parts += [card(r, is_hit=False) for r in group_deals]
+    parts.append('<p style="color:#888;font-size:12px;">🔥 HIT = levně tam i zpět · ✈️ deal = levně tam · '
+                 "🚨 = sleva 90 %+.<br>Teplota = průměrné denní maximum v měsíci odletu. "
+                 "Obvyklá cena u hitu = 2× obvyklá cena tam (odhad).<br>"
+                 "Ceny jsou za letenky, bez cesty na letiště, a mohou se změnit – před koupí ověř.</p></div>")
     return "\n".join(parts)
 
 

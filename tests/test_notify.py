@@ -36,9 +36,9 @@ def test_email_content():
     back("PRG", 2, 450, conn=conn)
     hits, deals, notices = notify.collect(conn, CFG, TODAY)
     body = notify.build_html(hits, deals, notices)
-    assert "Barcelona" in body and "1050 Kč" in body
+    assert "Barcelona" in body and "1 050 Kč" in body
     assert "https://www.ryanair.com/" in body                    # odkaz na cestu zpět
-    assert notify.subject(hits, deals, notices) == "✈️ Letenky Deals: 🔥 1 hit, 1 nový deal"
+    assert notify.subject(hits, deals, notices) == "✈️ Letenky Deals: 🔥 1 hit"   # deal = stejný let jako hit -> jen 1×
 
 
 def test_extreme_first_and_in_subject():
@@ -142,3 +142,21 @@ def test_email_shows_temperature():
     hits, deals, notices = notify.collect(conn, CFG, TODAY)
     html_text = notify.build_html(hits, deals, notices)
     assert "🌤️ 17 °C" in html_text
+
+
+def test_email_grouped_by_temperature_with_usual_price():
+    conn = setup([google_deal(), google_deal(destination="AGP", destination_name="Málaga")])
+    db.save_climate(conn, "BCN", {11: 17.4})   # Příjemně
+    db.save_climate(conn, "AGP", {11: 24.0})   # Teplo
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    html_text = notify.build_html(hits, deals, notices)
+    # Teplo je v e-mailu před Příjemně a Málaga je ve skupině Teplo
+    assert html_text.index("☀️ Teplo") < html_text.index("Málaga") < html_text.index("🌤️ Příjemně")
+    assert "obvykle <s>" in html_text and "−" in html_text   # obvyklá cena a sleva
+
+
+def test_email_unknown_usual_price():
+    conn = setup([google_deal()])
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    deals[0]["usual"] = None                     # obvyklou cenu zatím neznáme
+    assert "obvyklá cena<br>zatím neznámá" in notify.build_html([], deals, [])
