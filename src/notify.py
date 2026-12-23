@@ -168,6 +168,10 @@ def card(r, is_hit):
         title += " · ⭐"
     if is_hit and r["weekend"]:
         title += " · 🗓️ víkend"
+    # malým šedým písmem: kontinent a typ místa (Afrika · 🌊 moře · 🏜️ poušť)
+    small = " · ".join(x for x in [r.get("continent"), r.get("place")] if x)
+    if small:
+        title += f'<br><span style="font-size:12px;color:#888;">{e(small)}</span>'
 
     # --- vlevo: řádky Tam / Zpět ---
     rows = [f"<b>Tam:</b> {nice_date(r, 'dep')} z {e(r['origin'])}"]

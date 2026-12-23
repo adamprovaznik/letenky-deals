@@ -4,7 +4,7 @@ from datetime import date
 
 from ryanair.airport_utils import get_distance_between_airports, load_airports
 
-from src import db
+from src import db, places
 from src.climate import icon, in_range
 from src.deals import DAY_NAMES, find_deals
 from src.returns import find_hits, make_trip
@@ -29,6 +29,8 @@ def deal_row(deal, trip):
         "destination": row["destination"],
         "destination_name": row["destination_name"] or row["destination"],
         "country": row["country"] or "",
+        "continent": places.continent(row["destination"]),   # Evropa, Afrika, Asie…
+        "place": places.tags(row["destination"]),            # 🌊 moře · ⛰️ hory … ('' = nevíme)
         "dep_date": row["dep_date"],
         "day": DAY_NAMES[dep.weekday()],
         "dep_time": row["dep_time"] or "",

@@ -13,7 +13,7 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from src import db, web_data
+from src import db, places, web_data
 from src.climate import CATEGORIES
 from src.config import load_config
 
@@ -36,7 +36,8 @@ SORTS = {
 
 # názvy sloupců v tabulce (klíč z web_data -> český název)
 COLUMNS = {
-    "icon": "", "origin": "Odkud", "destination_name": "Kam", "country": "Země", "temp": "°C",
+    "icon": "", "origin": "Odkud", "destination_name": "Kam", "country": "Země",
+    "continent": "Kontinent", "place": "Typ", "temp": "°C",
     "dep_date": "Odlet", "day": "Den", "dep_time": "Čas", "days": "Za dní",
     "price": "Cena Kč", "usual": "Obvykle Kč", "discount": "Sleva %", "saved": "Ušetřeno Kč",
     "km": "km", "airline": "Aerolinka",
@@ -48,7 +49,8 @@ COLUMNS = {
 
 # 🌡️ záložka Teplo / zima: sloupce tabulky
 WEATHER_COLUMNS = {
-    "temp_icon": "", "temp": "°C", "destination_name": "Kam", "country": "Země", "km_prague": "km z Prahy",
+    "temp_icon": "", "temp": "°C", "destination_name": "Kam", "country": "Země",
+    "continent": "Kontinent", "place": "Typ", "km_prague": "km z Prahy",
     "origin": "Odkud", "dep_date": "Odlet", "day": "Den", "price": "Cena Kč", "discount": "Sleva %",
     "back_date": "Zpět", "back_to": "Zpět do", "back_price": "Zpět Kč",
     "flights_total": "Celkem Kč", "url": "Koupit tam", "url_back": "Koupit zpět",
@@ -152,6 +154,7 @@ def show_hit(r):
             if r["temp"] is not None:
                 title += f" · {r['temp_icon']} {round(r['temp'])} °C"
             st.markdown(f"### {title}")
+            st.caption(" · ".join(x for x in [r["continent"], r["place"]] if x))   # Afrika · 🌊 moře
             st.markdown(
                 f"**Tam** {r['origin']} → {r['destination']} · {nice_date(r['day'], r['dep_date'])} "
                 f"{r['dep_time']} · {r['airline']} · **{r['price']} Kč**  \n"
@@ -265,9 +268,13 @@ def main():
             temp_from, temp_to = st.slider("Teplota °C", -30, 45, (15, 30))
         else:
             temp_from, temp_to = choices[choice]
-        st.caption("Teplota = průměrná denní maximální teplota v destinaci v měsíci odletu (za poslední 2 roky, "
-                   "Open-Meteo). Za každou destinaci nejlevnější deal, od nejbližší z Prahy. Platí i filtry vlevo.")
+        only_water = st.checkbox("🌊 Jen u moře / velkého jezera")
+        st.caption("Teplota = průměrná denní maximální teplota v destinaci v měsíci odletu (za poslední rok, "
+                   "Open-Meteo). Za každou destinaci nejlevnější deal, od nejbližší z Prahy. Platí i filtry vlevo. "
+                   "Typ místa (moře, hory, poušť, město) je hrubý ruční odhad.")
         weather = web_data.weather_rows(filter_rows(rows, f), temp_from, temp_to)
+        if only_water:
+            weather = [r for r in weather if places.by_water(r["destination"])]
         if not weather:
             st.info("Žádný deal v tomhle rozsahu teplot (nebo teploty destinací ještě nejsou stažené).")
         else:

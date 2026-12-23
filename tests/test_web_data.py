@@ -92,3 +92,12 @@ def test_destination_names():
     names = web_data.destination_names(conn)
     assert names["AGP"] == "AGP"                       # bez názvu -> kód
     assert set(names) == {"BCN", "AGP"}
+
+
+def test_places_continent_and_type():
+    from src import places
+    assert places.continent("HRG") == "Afrika"
+    assert places.continent("BCN") == "Evropa"
+    assert places.tags("HRG") == "🌊 moře · 🏜️ poušť"
+    assert places.tags("XXX") == ""                # neznámé letiště -> nic
+    assert places.by_water("GVA") and not places.by_water("MAD")
