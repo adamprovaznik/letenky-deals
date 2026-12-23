@@ -15,7 +15,7 @@ CFG = {
         {"name": "brzy", "max_days": 7, "min_discount_pct": 60},
         {"name": "později", "max_days": 60, "min_discount_pct": 70},
     ],
-    "deals": {"absolute_max_czk_per_km": 0.22, "extreme_discount_pct": 90},
+    "deals": {"absolute_max_czk_per_km": 0.22, "max_czk_per_km": 0.8, "max_cap_min_czk": 800, "extreme_discount_pct": 90},
     "baseline": {"days": 60, "min_days_with_data": 5, "min_days_before": 8,
                  "history_keep_days_after_departure": 7},
     "score": {"discount_pct": 3, "saved_per_100_czk": 2, "proximity_max": 40, "direct": 10, "new_today": 10},
@@ -28,7 +28,7 @@ CFG = {
     "returns": {"enabled": True, "max_deals": 30, "stay_chunks": [[1, 3], [4, 7], [8, 14]],
                 "refresh_hours": 20, "pause_seconds": [0, 0], "max_back_times_out": 3},
     "hits": {"min_discount_pct": 70, "max_hits": 10},
-    "email": {"same_destination_days": 7, "cheaper_again_pct": 10},
+    "email": {"same_destination_days": 7, "cheaper_again_pct": 10, "best_count": 5},
 }
 
 

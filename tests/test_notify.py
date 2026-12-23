@@ -178,3 +178,21 @@ def test_rule2_same_destination_again_only_when_10_pct_cheaper():
     assert notify.collect(conn, CFG, TODAY)[1] == []
     db.save_deals(conn, [google_deal(dep_date=date(2026, 11, 30), price_czk=500)], CFG)   # −17 %
     assert [r["price"] for r in notify.collect(conn, CFG, TODAY)[1]] == [500]
+
+
+def test_best_deals_repeat_even_when_already_sent():
+    conn = setup([google_deal()])
+    hits, deals, notices = notify.collect(conn, CFG, TODAY)
+    notify.mark_sent(conn, [], deals, notices, RUN1.isoformat())   # BCN už přišel
+    best = notify.best_deals(conn, CFG, TODAY, [])
+    assert [r["destination"] for r in best] == ["BCN"] and best[0]["seen_before"]
+    html_text = notify.build_html([], [], [], best)
+    assert "🏆 Nejlepší dealy teď" in html_text and "🔁 už bylo" in html_text
+    assert notify.subject([], [], [], best) == "✈️ Letenky Deals: 🏆 top 1"
+
+
+def test_best_deals_skip_hit_destinations():
+    conn = setup([google_deal()])
+    back("PRG", 2, 450, conn=conn)
+    hits = notify.collect(conn, CFG, TODAY)[0]
+    assert hits and notify.best_deals(conn, CFG, TODAY, hits) == []   # BCN je hit -> ne 2×

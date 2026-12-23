@@ -119,6 +119,12 @@ def find_deals(conn, cfg, today, include_expired=False):
         by_limit = limit is not None and price <= limit
         if not by_discount and not by_limit:
             continue
+        # strop: i s velkou slevou musí být let levný na vzdálenost (max_czk_per_km),
+        # u krátkých letů ale aspoň max_cap_min_czk
+        if km is not None:
+            cap = max(km * cfg["deals"]["max_czk_per_km"], cfg["deals"]["max_cap_min_czk"])
+            if price > cap:
+                continue
 
         # 6) skóre
         weights = cfg["score"]

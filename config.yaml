@@ -31,18 +31,23 @@ sources:
 deal_bands:            # pásma podle dnů do odletu, od nejbližšího
   - name: last-minute
     max_days: 3
-    min_discount_pct: 50
+    min_discount_pct: 60     # zpřísněno 24. 12. (bylo 50)
   - name: brzy
     max_days: 7
-    min_discount_pct: 60
+    min_discount_pct: 70     # bylo 60
   - name: později
     max_days: 60
-    min_discount_pct: 70
+    min_discount_pct: 75     # bylo 70
 
 deals:
   # Deal i bez znalosti slevy, když je cena pod "vzdálenost × tohle" (ve všech pásmech).
   # 0,22 Kč/km: Málaga (2 200 km) pod 484 Kč, Tenerife (3 350 km) pod 736 Kč.
   absolute_max_czk_per_km: 0.22
+  # Strop: dražší než "vzdálenost × tohle" není deal ani s velkou slevou (obvyklá cena od Googlu
+  # bývá přehnaná). 0,8 Kč/km: Málaga (2 200 km) max 1 760 Kč. U krátkých letů ale strop
+  # aspoň max_cap_min_czk (Londýn z Berlína, 900 km: max 800 Kč, ne 720).
+  max_czk_per_km: 0.8
+  max_cap_min_czk: 800
   extreme_discount_pct: 90   # 🚨 od této slevy "kup rychle, může to být chybová cena"
   favorite_discount_bonus: 15 # ⭐ u oblíbených destinací stačí o tolik procentních bodů menší sleva
 
@@ -88,6 +93,7 @@ schedule:                    # automatické běhy na GitHubu (workflow startuje 
 email:                       # ranní e-mail – ať chodí méně dealů, ale nových
   same_destination_days: 7   # destinace, která přišla, znovu až po tolika dnech…
   cheaper_again_pct: 10      # …nebo dřív, když je aspoň o tolik % levnější (🚨 90 %+ přijde vždy)
+  best_count: 5              # 🏆 nahoře v e-mailu vždy N nejlepších dealů, i když už přišly
 
 hits:                        # 🔥 hity = celý výlet tam + zpět výrazně pod obvyklou cenou
   min_discount_pct: 70

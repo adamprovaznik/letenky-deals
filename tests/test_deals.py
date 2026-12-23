@@ -16,7 +16,7 @@ CFG = {
         {"name": "brzy", "max_days": 7, "min_discount_pct": 60},
         {"name": "později", "max_days": 60, "min_discount_pct": 70},
     ],
-    "deals": {"absolute_max_czk_per_km": 0.22, "extreme_discount_pct": 90},
+    "deals": {"absolute_max_czk_per_km": 0.22, "max_czk_per_km": 0.8, "max_cap_min_czk": 800, "extreme_discount_pct": 90},
     "baseline": {"days": 60, "min_days_with_data": 5, "min_days_before": 8,
                  "history_keep_days_after_departure": 7},
     "score": {"discount_pct": 3, "saved_per_100_czk": 2, "proximity_max": 40, "direct": 10, "new_today": 10},
@@ -207,3 +207,10 @@ def test_expired_deal_only_on_request():
     assert found_prices(conn) == []
     found = deals.find_deals(conn, CFG, TODAY, include_expired=True)
     assert len(found) == 1 and found[0]["expired"]
+
+
+def test_expensive_for_distance_is_not_deal():
+    # −75 % oproti Googlu, ale 1 500 Kč za 530 km (PRG -> GDN) je moc -> strop max(530 × 0,8; 800) = 800 Kč
+    google = ryanair_deal(source="serpapi", destination="GDN", price_czk=1500, avg_price_czk=6000,
+                          booking_url="https://www.google.com/travel/flights?tfs=xyz")
+    assert deals.find_deals(setup([google]), CFG, TODAY) == []

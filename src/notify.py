@@ -1,7 +1,8 @@
 """Krok 6: denní e-mail se souhrnem nových (nebo zlevněných) dealů a 🔥 hitů.
 
 Každý deal/hit přijde jen jednou; znovu jen když zlevní. Za destinaci jen nejlevnější deal
-a stejná destinace znovu až po 7 dnech, pokud mezitím nezlevní o 10 %+ (config.yaml: email). Když není nic nového, e-mail neodejde.
+a stejná destinace znovu až po 7 dnech, pokud mezitím nezlevní o 10 %+ (config.yaml: email).
+Nahoře vždy 🏆 N nejlepších dealů – ty se opakují, i když už přišly. Když není nic nového, e-mail neodejde.
 Upozornění (např. vyčerpané SerpApi) přijde vždy, ale jen 1× za měsíc.
 
 Nastavení v .env (lokálně) / GitHub Secrets:
@@ -87,6 +88,23 @@ def collect(conn, cfg, today, only_extreme=False):
     return hits, deals[:MAX_DEALS], notices
 
 
+def best_deals(conn, cfg, today, hits):
+    """🏆 N nejlepších platných dealů podle skóre (1 na destinaci) – v e-mailu vždy, i když už přišly.
+    Destinace, které jsou mezi hity, vynechá (hit je lepší)."""
+    hit_places = [r["destination"] for r in hits]
+    best = []
+    used = []
+    for r in web_data.deal_rows(conn, cfg, today):      # už seřazené podle skóre, nejlepší první
+        if r["destination"] in hit_places or r["destination"] in used:
+            continue
+        r["seen_before"] = not is_new(conn, deal_key(r), r["price"])   # 🔁 už v některém e-mailu byl
+        best.append(r)
+        used.append(r["destination"])
+        if len(best) == cfg["email"]["best_count"]:
+            break
+    return best
+
+
 def mark_sent(conn, hits, deals, notices, sent_at):
     """Zapamatuje si, co odešlo (UPSERT – u zlevněných přepíše cenu)."""
     items = [(hit_key(r), r["total"]) for r in hits] + [(deal_key(r), r["price"]) for r in deals]
@@ -104,7 +122,8 @@ def mark_sent(conn, hits, deals, notices, sent_at):
 
 # ---------- jak to vypadá ----------
 
-def subject(hits, deals, notices):
+def subject(hits, deals, notices, best=None):
+    best = best or []
     parts = []
     hit_places = [r["destination"] for r in hits]
     deals = [r for r in deals if r["destination"] not in hit_places]   # destinace už je mezi hity -> nepočítat 2×
@@ -124,6 +143,8 @@ def subject(hits, deals, notices):
         parts.append(f"{len(deals)} nové dealy")
     elif deals:
         parts.append(f"{len(deals)} nových dealů")
+    if best:
+        parts.append(f"🏆 top {len(best)}")
     if notices and not parts:
         parts.append("upozornění")
     return "✈️ Letenky Deals: " + ", ".join(parts)
@@ -193,6 +214,8 @@ def card(r, is_hit):
         title += " · ⭐"
     if is_hit and r["weekend"]:
         title += " · 🗓️ víkend"
+    if r.get("seen_before"):
+        title += ' <span style="font-size:12px;color:#888;">· 🔁 už bylo</span>'
     # malým šedým písmem: kontinent a typ místa (Afrika · 🌊 moře · 🏜️ poušť)
     small = " · ".join(x for x in [r.get("continent"), r.get("place")] if x)
     if small:
@@ -246,10 +269,17 @@ def group_title(i):
     return f"{sign} {name} ({low}–{high} °C)"
 
 
-def build_html(hits, deals, notices):
+def build_html(hits, deals, notices, best=None):
+    best = best or []
     parts = ['<div style="font-family:Arial,sans-serif;font-size:14px;max-width:640px;">']
     for n in notices:
         parts.append(f'<p style="background:#fff3cd;padding:8px;">⚠️ {html.escape(n["text"])}</p>')
+    # 🏆 nejlepší dealy nahoře – i když už přišly (🔁), ať je nepřehlédneš
+    if best:
+        parts.append('<h2 style="margin:20px 0 8px 0;border-bottom:2px solid #eee;">🏆 Nejlepší dealy teď</h2>')
+        parts += [card(r, is_hit=False) for r in best]
+        if hits or deals:
+            parts.append('<h2 style="margin:28px 0 0 0;">🆕 Nové</h2>')
     # destinace, která už je mezi hity, se mezi dealy neopakuje (1 karta na destinaci)
     hit_places = [r["destination"] for r in hits]
     deals = [r for r in deals if r["destination"] not in hit_places]
@@ -310,12 +340,19 @@ def main():
     cfg = load_config()
     conn = db.connect(DB_PATH)
     now = datetime.now(timezone.utc)
-    hits, deals, notices = collect(conn, cfg, now.date().isoformat(), only_extreme="--only-extreme" in sys.argv)
-    if not hits and not deals and not notices:
+    today = now.date().isoformat()
+    only_extreme = "--only-extreme" in sys.argv
+    hits, deals, notices = collect(conn, cfg, today, only_extreme=only_extreme)
+    best = []
+    if not only_extreme:
+        best = best_deals(conn, cfg, today, hits)
+        best_places = [r["destination"] for r in best]
+        deals = [r for r in deals if r["destination"] not in best_places]   # už jsou nahoře v 🏆
+    if not hits and not deals and not notices and not best:
         print("E-mail: nic nového -> neposílám")
         return
-    subject_text = subject(hits, deals, notices)
-    html_body = build_html(hits, deals, notices)
+    subject_text = subject(hits, deals, notices, best)
+    html_body = build_html(hits, deals, notices, best)
     print(f"E-mail: {subject_text}")
     if dry_run:
         PREVIEW_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -323,11 +360,11 @@ def main():
         print(f"Náhled: {PREVIEW_PATH} (nic neodesláno)")
         return
     try:
-        send_email(subject_text, html_body, build_text(hits, deals, notices))
+        send_email(subject_text, html_body, build_text(hits, best + deals, notices))
     except Exception as e:  # nevypisovat celou chybu – může obsahovat přihlašovací údaje
         print(f"E-mail: odeslání selhalo ({type(e).__name__}) -> zkusí se příště")
         sys.exit(1)
-    mark_sent(conn, hits, deals, notices, now.isoformat(timespec="seconds"))
+    mark_sent(conn, hits, deals + best, notices, now.isoformat(timespec="seconds"))
     print("E-mail: odesláno")
     conn.close()
 
