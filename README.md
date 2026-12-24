@@ -1,65 +1,55 @@
 # ✈️ Letenky Deals
 
-Hlídač **last-minute dealů** na letenky **kamkoliv**. Cíl cesty nezadáváš. Appka sama najde lety, které odlétají brzy (do pár dní) a mají **obrovskou slevu** proti obvyklé ceně.
+### 👉 [Otevřít web: letenky-deals.streamlit.app](https://letenky-deals.streamlit.app/)
 
-Není to vyhledávač („odkud–kam–kdy“). Je to lovec dealů: „zítra letí něco z Prahy za zlomek ceny, chceš?“
+Hlídač **levných letenek kamkoliv** z Česka a okolí. Nezadáváš, kam ani kdy chceš letět.
+Appka sama několikrát denně projde odlety a ukáže jen lety s **obrovskou slevou** proti obvyklé ceně,
+hlavně na poslední chvíli (do týdne).
 
-## Cíl
-- Najít lety s obrovskou slevou. Hlavně last-minute (do 7 dní), ale klidně i **dál dopředu (až ~60 dní)**, když je akce opravdu skvělá.
-- Odlety z ČR a okolí: Praha, Brno, Ostrava, Pardubice, Vídeň, Bratislava, Katovice, Vratislav, Berlín, Norimberk, Mnichov.
-- Poslat upozornění (Telegram / e-mail), když se objeví deal.
+Není to vyhledávač „odkud–kam–kdy“. Je to lovec dealů: *„v sobotu letí něco z Katovic na Maltu za 500 Kč, chceš?“*
 
-## Je to reálné?
-- **Celý Skyscanner: ne.** Velké API jsou jen pro partnery (Skyscanner, Kiwi) nebo skončila (Amadeus, 17. 7. 2026).
-- **Last-minute hlídač: ano.** Ryanair a Wizz Air mají veřejná data o cenách, ke kterým existují hotové Python knihovny. Jsou to dvě největší low-cost aerolinky v regionu.
-- Detailní rešerše všech zdrojů je v [ZDROJE-DAT.md](ZDROJE-DAT.md).
+---
 
-## Důležitá realita o last-minute
-- Běžné letenky **většinou zdražují** v posledních 2–3 týdnech před odletem.
-- Deal na poslední chvíli vzniká hlavně, když se **let neprodává** (mimo sezónu, uprostřed týdne, méně populární trasy).
-- Největší šance na „zítra skoro zadarmo“: **volná místa v charterech** cestovek (Exim/Fischer, Čedok), které se prodávají i bez zájezdu.
-- Proto appka musí znát **obvyklou cenu trasy**. Bez historie nepoznáš, jestli je 900 Kč deal, nebo normál.
+## Co na webu najdeš
+| Záložka | Co ukazuje |
+|---|---|
+| 🔥 **Hity** | celé výlety **tam + zpět** výrazně pod obvyklou cenou, rovnou s odkazy na koupi |
+| 🌡️ **Teplo / zima** | nejlevnější deal do každé destinace podle teploty (teplo 20 °C+, příjemně, chladno), filtr „jen u moře“ |
+| ✈️ **Dealy** | všechny aktuální levné lety tam: 💎 fakt dobré, 👍 slušné slevy, 🚨 sleva 90 %+ |
+| 📈 **Graf ceny** | jak se vyvíjela cena letu a trasy |
+| ℹ️ **Stav** | kdy appka naposledy stahovala data |
 
-## Jak to bude fungovat
-1. Skript několikrát denně zavolá **Google Flights Deals API** (přes SerpApi) a stáhne dealy na příštích ~60 dní (čím blíž odlet, tím vyšší priorita). Google rovnou vrací i obvyklou cenu a slevu v %. Doplňkově Ryanair a Wizz Air.
-2. Uloží je do databáze (SQLite) i s historií.
-3. Spočítá obvyklou cenu každé trasy.
-4. Deal = let odlétá brzy **a** sleva je obrovská (výchozí **50 %+** proti obvyklé ceně, nastavitelné) nebo je cena pod pevný limit.
-5. Pošle upozornění + odkaz přímo na web aerolinky.
-6. Streamlit stránka s přehledem dealů.
+U každé destinace je teplota v měsíci odletu, kontinent a typ místa (🌊 moře, ⛰️ hory, 🏜️ poušť, 🏙️ město).
 
-## Plán
-### Verze 1: hlídač pro mě
-- [ ] Google Flights Deals API (SerpApi, free 250 hledání/měsíc), vše v CZK
-- [ ] Ryanair + Wizz Air jako doplněk
-- [ ] SQLite s historií cen
-- [ ] Výpočet „obvyklé ceny“ a detekce dealů
-- [ ] Upozornění do Telegramu
+## Odkud se létá
+Praha, Brno, Ostrava, Pardubice · Vídeň, Bratislava · Katovice, Vratislav · Berlín, Norimberk, Mnichov.
+Do celkové ceny se nepočítá cesta na letiště, appka ji ale zohlední při řazení (Praha je výhodnější než Mnichov).
 
-### Verze 2: přehled a další zdroje
-- [ ] Streamlit přehled dealů (filtry: letiště, cena, kolik dní do odletu)
-- [ ] Graf vývoje ceny trasy
-- [ ] Travelpayouts Data API pro další aerolinky + affiliate odkazy
-- [ ] Google Flights (fast-flights) na ověření ceny
+## Jak to funguje
+1. **Stahování** – GitHub Actions spouští skript zhruba 4× denně: ceny z Ryanairu a 1× denně z Google Flights (přes SerpApi, i ostatní aerolinky).
+2. **Obvyklá cena** – appka si ukládá historii cen každé trasy a počítá z ní obvyklou cenu (u Google dealů ji dodá Google).
+3. **Deal** = let výrazně pod obvyklou cenou (podle toho, jak brzo letí, 50–75 %+) a zároveň levný na vzdálenost.
+4. **Cesta zpět** – u nejlepších dealů dohledá nejlevnější let zpět → 🔥 hit.
+5. **Teploty** – průměrné teploty destinací z Open-Meteo.
+6. **Výstup** – web (Streamlit) a ranní e-mail se souhrnem: nahoře nejlepší dealy, pak nové věci.
 
-### Někdy později
-- [ ] Charterová místa bez zájezdu (Exim/Fischer, Čedok)
-- [ ] easyJet, Eurowings
-- [ ] Veřejný web / Telegram kanál
+Všechno běží **zdarma** (GitHub Actions, Streamlit Community Cloud, free limity API). Všechny ceny jsou v **Kč**.
 
-## Bezpečně a slušně
-- Jen pár dotazů denně, žádné zahlcování serverů.
-- Jen pro osobní použití. Žádný přeprodej letenek.
-- Vždy odkaz přímo na web aerolinky.
-- Kdyby to mělo být komerční → přejít na oficiální/affiliate zdroje.
+## Pro vývojáře
+```bash
+python -m venv .venv && .venv\Scripts\activate   # Windows
+pip install -r requirements.txt
+python -m pytest -q          # testy (bez internetu)
+streamlit run app.py         # web lokálně
+```
+- Struktura projektu a příkazy: [CLAUDE.md](CLAUDE.md) · plán a rozhodnutí: [PLAN.md](PLAN.md)
+- Nasazení (GitHub Actions, Secrets, Streamlit): [NASAZENI.md](NASAZENI.md)
+- Rešerše zdrojů dat: [ZDROJE-DAT.md](ZDROJE-DAT.md)
+- Nastavení prahů, letišť a e-mailu: [config.yaml](config.yaml)
 
-## Stack
-Python · SerpApi (Google Flights Deals) · ryanair-py · Flywizz · SQLite · Streamlit · Telegram bot
+Stack: Python · SQLite · Streamlit · pandas · ryanair-py · SerpApi (Google Flights Deals) · Open-Meteo · GitHub Actions
 
-Všechny ceny v **CZK**.
-
-## Náklady
-Verze 1 a 2: **0 Kč**.
-
-## Stav
-🔍 Rešerše hotová, připraveno na verzi 1
+## Slušně a bezpečně
+- Jen pár dotazů denně, žádné zahlcování serverů ani obcházení blokací.
+- Jen pro osobní použití, žádný přeprodej. Vždy odkaz přímo na web aerolinky nebo Google Flights.
+- Ceny se mohou změnit – před koupí vždy ověř.
