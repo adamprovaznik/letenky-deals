@@ -196,3 +196,14 @@ def test_best_deals_skip_hit_destinations():
     back("PRG", 2, 450, conn=conn)
     hits = notify.collect(conn, CFG, TODAY)[0]
     assert hits and notify.best_deals(conn, CFG, TODAY, hits) == []   # BCN je hit -> ne 2×
+
+
+def test_best_deals_add_best_warm_one():
+    conn = setup([google_deal(), google_deal(destination="AGP", destination_name="Málaga", price_czk=900)])
+    db.save_climate(conn, "BCN", {11: 15.0})
+    db.save_climate(conn, "AGP", {11: 22.0})                     # teplá, ale horší skóre
+    cfg = dict(CFG, email=dict(CFG["email"], best_count=1))
+    best = notify.best_deals(conn, cfg, TODAY, [])
+    assert [r["destination"] for r in best] == ["BCN", "AGP"]   # top 1 + nejlepší teplá
+    db.save_climate(conn, "BCN", {11: 25.0})                     # teď je teplá i ta nejlepší
+    assert [r["destination"] for r in notify.best_deals(conn, cfg, TODAY, [])] == ["BCN"]

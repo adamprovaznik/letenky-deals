@@ -2,7 +2,7 @@
 
 Každý deal/hit přijde jen jednou; znovu jen když zlevní. Za destinaci jen nejlevnější deal
 a stejná destinace znovu až po 7 dnech, pokud mezitím nezlevní o 10 %+ (config.yaml: email).
-Nahoře vždy 🏆 N nejlepších dealů – ty se opakují, i když už přišly. Když není nic nového, e-mail neodejde.
+Nahoře vždy 🏆 N nejlepších dealů (+ nejlepší teplý, když mezi nimi není) – opakují se, i když už přišly. Když není nic nového, e-mail neodejde.
 Upozornění (např. vyčerpané SerpApi) přijde vždy, ale jen 1× za měsíc.
 
 Nastavení v .env (lokálně) / GitHub Secrets:
@@ -89,19 +89,29 @@ def collect(conn, cfg, today, only_extreme=False):
 
 
 def best_deals(conn, cfg, today, hits):
-    """🏆 N nejlepších platných dealů podle skóre (1 na destinaci) – v e-mailu vždy, i když už přišly.
+    """🏆 N nejlepších 💎 dealů podle skóre (1 na destinaci) – v e-mailu vždy, i když už přišly.
+    Když mezi nimi není žádná teplá destinace (☀️ 20 °C+), přidá navíc nejlepší teplý deal.
     Destinace, které jsou mezi hity, vynechá (hit je lepší)."""
     hit_places = [r["destination"] for r in hits]
+    rows = [r for r in web_data.deal_rows(conn, cfg, today)      # už seřazené podle skóre, nejlepší první
+            if r["destination"] not in hit_places]
     best = []
     used = []
-    for r in web_data.deal_rows(conn, cfg, today):      # už seřazené podle skóre, nejlepší první
-        if not r["great"] or r["destination"] in hit_places or r["destination"] in used:
+    for r in rows:
+        if not r["great"] or r["destination"] in used:
             continue
-        r["seen_before"] = not is_new(conn, deal_key(r), r["price"])   # 🔁 už v některém e-mailu byl
         best.append(r)
         used.append(r["destination"])
         if len(best) == cfg["email"]["best_count"]:
             break
+    # ☀️ žádná teplá mezi nimi? -> přidat nejlepší teplou (i 👍 slušnou, když 💎 teplá není)
+    if not any(temperature_group(r) == 0 for r in best):
+        for r in rows:
+            if temperature_group(r) == 0 and r["destination"] not in used:
+                best.append(r)
+                break
+    for r in best:
+        r["seen_before"] = not is_new(conn, deal_key(r), r["price"])   # 🔁 už v některém e-mailu byl
     return best
 
 
