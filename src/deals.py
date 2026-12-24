@@ -115,16 +115,22 @@ def find_deals(conn, cfg, today, include_expired=False):
         # 5) je to deal? (⭐ oblíbená destinace -> stačí menší sleva)
         is_favorite = row["destination"] in favorites
         bonus = favorite_bonus if is_favorite else 0
+        # dvě úrovně: 💎 fakt dobrý deal (min_discount_pct) a 👍 slušná sleva (ok_discount_pct)
         by_discount = discount is not None and discount >= band["min_discount_pct"] - bonus
+        by_discount_ok = discount is not None and discount >= band["ok_discount_pct"] - bonus
         by_limit = limit is not None and price <= limit
-        if not by_discount and not by_limit:
+        if not by_discount_ok and not by_limit:
             continue
-        # strop: i s velkou slevou musí být let levný na vzdálenost (max_czk_per_km),
+        # strop: i s velkou slevou musí být let levný na vzdálenost (Kč/km),
         # u krátkých letů ale aspoň max_cap_min_czk
+        great_ok_price = True
         if km is not None:
             cap = max(km * cfg["deals"]["max_czk_per_km"], cfg["deals"]["max_cap_min_czk"])
-            if price > cap:
+            cap_ok = max(km * cfg["deals"]["max_czk_per_km_ok"], cfg["deals"]["max_cap_min_czk"])
+            if price > cap_ok:
                 continue
+            great_ok_price = price <= cap
+        great = (by_discount or by_limit) and great_ok_price
 
         # 6) skóre
         weights = cfg["score"]
@@ -159,6 +165,7 @@ def find_deals(conn, cfg, today, include_expired=False):
             "km": km,
             "limit": limit,
             "by_limit": by_limit and not by_discount,
+            "great": great,           # 💎 fakt dobrý (jinak 👍 jen slušná sleva)
             "extreme": discount is not None and discount >= cfg["deals"]["extreme_discount_pct"],
             "transfer": transfer,
             "expired": expired,

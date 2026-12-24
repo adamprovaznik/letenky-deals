@@ -12,11 +12,11 @@ RUN2 = datetime(2026, 11, 24, 10, 0, tzinfo=timezone.utc)
 CFG = {
     "airports": {"PRG": 0, "VIE": 700},
     "deal_bands": [
-        {"name": "last-minute", "max_days": 3, "min_discount_pct": 50},
-        {"name": "brzy", "max_days": 7, "min_discount_pct": 60},
-        {"name": "později", "max_days": 60, "min_discount_pct": 70},
+        {"name": "last-minute", "max_days": 3, "min_discount_pct": 50, "ok_discount_pct": 50},
+        {"name": "brzy", "max_days": 7, "min_discount_pct": 60, "ok_discount_pct": 60},
+        {"name": "později", "max_days": 60, "min_discount_pct": 70, "ok_discount_pct": 70},
     ],
-    "deals": {"absolute_max_czk_per_km": 0.22, "max_czk_per_km": 0.8, "max_cap_min_czk": 800, "extreme_discount_pct": 90},
+    "deals": {"absolute_max_czk_per_km": 0.22, "max_czk_per_km": 0.8, "max_czk_per_km_ok": 0.8, "max_cap_min_czk": 800, "extreme_discount_pct": 90},
     "baseline": {"days": 60, "min_days_with_data": 5, "min_days_before": 8,
                  "history_keep_days_after_departure": 7},
     "score": {"discount_pct": 3, "saved_per_100_czk": 2, "proximity_max": 40, "direct": 10, "new_today": 10},
@@ -214,3 +214,17 @@ def test_expensive_for_distance_is_not_deal():
     google = ryanair_deal(source="serpapi", destination="GDN", price_czk=1500, avg_price_czk=6000,
                           booking_url="https://www.google.com/travel/flights?tfs=xyz")
     assert deals.find_deals(setup([google]), CFG, TODAY) == []
+
+
+def test_great_and_ok_levels():
+    import copy
+    cfg = copy.deepcopy(CFG)
+    cfg["deal_bands"][1]["ok_discount_pct"] = 40      # brzy: 💎 od 60 %, 👍 od 40 %
+    cfg["deals"]["max_czk_per_km_ok"] = 1.2
+    google = dict(source="serpapi", destination="GDN", booking_url="https://www.google.com/travel/flights?tfs=xyz")
+    great = ryanair_deal(price_czk=600, avg_price_czk=2400, **google)              # −75 %, levné -> 💎
+    ok = ryanair_deal(price_czk=600, avg_price_czk=1100, **google)                 # −45 % -> 👍
+    pricey = ryanair_deal(price_czk=1200, avg_price_czk=6000, **google)            # −80 %, ale 2,3 Kč/km -> nic
+    assert [d["great"] for d in deals.find_deals(setup([great]), cfg, TODAY)] == [True]
+    assert [d["great"] for d in deals.find_deals(setup([ok]), cfg, TODAY)] == [False]
+    assert deals.find_deals(setup([pricey]), cfg, TODAY) == []

@@ -20,8 +20,10 @@ def deal_row(deal, trip):
         icon = "🚨"
     elif deal["favorite"]:
         icon = "⭐"
+    elif deal["great"]:
+        icon = "💎"   # fakt dobrý deal
     else:
-        icon = ""
+        icon = "👍"   # slušná sleva
     result = {
         "id": row["id"],
         "icon": icon,
@@ -49,6 +51,7 @@ def deal_row(deal, trip):
         "checked": row["last_seen"],            # kdy jsme cenu naposledy viděli (UTC)
         "expired": deal["expired"],
         "favorite": deal["favorite"],
+        "great": deal["great"],                  # 💎 fakt dobrý deal / 👍 slušná sleva
         "extreme": deal["extreme"],
         # cesta zpět (None = nenašli jsme)
         "back_date": None, "back_day": None, "back_time": None, "back_to": None, "back_price": None,

@@ -95,7 +95,7 @@ def best_deals(conn, cfg, today, hits):
     best = []
     used = []
     for r in web_data.deal_rows(conn, cfg, today):      # už seřazené podle skóre, nejlepší první
-        if r["destination"] in hit_places or r["destination"] in used:
+        if not r["great"] or r["destination"] in hit_places or r["destination"] in used:
             continue
         r["seen_before"] = not is_new(conn, deal_key(r), r["price"])   # 🔁 už v některém e-mailu byl
         best.append(r)
@@ -278,22 +278,27 @@ def build_html(hits, deals, notices, best=None):
     if best:
         parts.append('<h2 style="margin:20px 0 8px 0;border-bottom:2px solid #eee;">🏆 Nejlepší dealy teď</h2>')
         parts += [card(r, is_hit=False) for r in best]
-        if hits or deals:
-            parts.append('<h2 style="margin:28px 0 0 0;">🆕 Nové</h2>')
     # destinace, která už je mezi hity, se mezi dealy neopakuje (1 karta na destinaci)
     hit_places = [r["destination"] for r in hits]
     deals = [r for r in deals if r["destination"] not in hit_places]
-    # skupiny podle teploty v destinaci (Teplo, Příjemně, Chladno, neznámá); v každé nejdřív hity, pak dealy
-    for i in range(len(climate.CATEGORIES) + 1):
-        group_hits = [r for r in hits if temperature_group(r) == i]
-        group_deals = [r for r in deals if temperature_group(r) == i]
-        if not group_hits and not group_deals:
+    # nové věci ve 3 částech: 🔥 hity, 💎 fakt dobré, 👍 slušné; v každé skupiny podle teploty
+    sections = [
+        ("🔥 Nové hity (tam + zpět)", hits, True),
+        ("💎 Nové fakt dobré dealy", [r for r in deals if r["great"]], False),
+        ("👍 Slušné slevy", [r for r in deals if not r["great"]], False),
+    ]
+    for title, rows, is_hit in sections:
+        if not rows:
             continue
-        parts.append(f'<h2 style="margin:20px 0 8px 0;border-bottom:2px solid #eee;">{group_title(i)}</h2>')
-        parts += [card(r, is_hit=True) for r in group_hits]
-        parts += [card(r, is_hit=False) for r in group_deals]
-    parts.append('<p style="color:#888;font-size:12px;">🔥 HIT = levně tam i zpět · ✈️ deal = levně tam · '
-                 "🚨 = sleva 90 %+.<br>Teplota = průměrné denní maximum v měsíci odletu. "
+        parts.append(f'<h2 style="margin:28px 0 4px 0;border-bottom:2px solid #eee;">{title}</h2>')
+        for i in range(len(climate.CATEGORIES) + 1):     # Teplo, Příjemně, Chladno, neznámá
+            group = [r for r in rows if temperature_group(r) == i]
+            if not group:
+                continue
+            parts.append(f'<h3 style="margin:14px 0 6px 0;color:#555;">{group_title(i)}</h3>')
+            parts += [card(r, is_hit=is_hit) for r in group]
+    parts.append('<p style="color:#888;font-size:12px;">🔥 HIT = levně tam i zpět · 💎 fakt dobrý deal · '
+                 "👍 slušná sleva · 🚨 = sleva 90 %+.<br>Teplota = průměrné denní maximum v měsíci odletu. "
                  "Obvyklá cena u hitu = 2× obvyklá cena tam (odhad).<br>"
                  "Ceny jsou za letenky, bez cesty na letiště, a mohou se změnit – před koupí ověř.</p></div>")
     return "\n".join(parts)

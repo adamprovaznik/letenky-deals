@@ -11,11 +11,11 @@ RUN1 = datetime(2026, 11, 24, 7, 0, tzinfo=timezone.utc)
 CFG = {
     "airports": {"PRG": 0, "BRQ": 300, "VIE": 700},
     "deal_bands": [
-        {"name": "last-minute", "max_days": 3, "min_discount_pct": 50},
-        {"name": "brzy", "max_days": 7, "min_discount_pct": 60},
-        {"name": "později", "max_days": 60, "min_discount_pct": 70},
+        {"name": "last-minute", "max_days": 3, "min_discount_pct": 50, "ok_discount_pct": 50},
+        {"name": "brzy", "max_days": 7, "min_discount_pct": 60, "ok_discount_pct": 60},
+        {"name": "později", "max_days": 60, "min_discount_pct": 70, "ok_discount_pct": 70},
     ],
-    "deals": {"absolute_max_czk_per_km": 0.22, "max_czk_per_km": 0.8, "max_cap_min_czk": 800, "extreme_discount_pct": 90},
+    "deals": {"absolute_max_czk_per_km": 0.22, "max_czk_per_km": 0.8, "max_czk_per_km_ok": 0.8, "max_cap_min_czk": 800, "extreme_discount_pct": 90},
     "baseline": {"days": 60, "min_days_with_data": 5, "min_days_before": 8,
                  "history_keep_days_after_departure": 7},
     "score": {"discount_pct": 3, "saved_per_100_czk": 2, "proximity_max": 40, "direct": 10, "new_today": 10},

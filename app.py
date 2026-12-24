@@ -295,7 +295,7 @@ def main():
         extreme = [r for r in shown if r["extreme"] and not r["expired"]]
         if extreme:
             st.error(f"🚨 {len(extreme)}× sleva 90 %+ – kup rychle, může to být chybová cena!")
-        st.caption(f"{len(shown)} dealů · 🚨 extrémní sleva · ⭐ oblíbená · ⌛ už neplatí · "
+        st.caption(f"{len(shown)} dealů · 🚨 extrémní sleva · ⭐ oblíbená · 💎 fakt dobrý · 👍 slušná sleva · ⌛ už neplatí · "
                    "kliknutím na záhlaví sloupce taky řadíš")
         if not shown:
             st.info("Žádný deal neodpovídá filtrům.")
