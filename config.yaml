@@ -98,7 +98,7 @@ schedule:                    # automatické běhy na GitHubu (workflow startuje 
 email:                       # ranní e-mail – ať chodí méně dealů, ale nových
   same_destination_days: 7   # destinace, která přišla, znovu až po tolika dnech…
   cheaper_again_pct: 10      # …nebo dřív, když je aspoň o tolik % levnější (🚨 90 %+ přijde vždy)
-  best_count: 5              # 🏆 nahoře v e-mailu vždy N nejlepších 💎 dealů, i když už přišly
+  best_count: 6              # 🏆 nahoře v e-mailu vždy N nejlepších 💎 dealů, i když už přišly (aspoň 1 🏖️ horko)
 
 hits:                        # 🔥 hity = celý výlet tam + zpět výrazně pod obvyklou cenou
   min_discount_pct: 70

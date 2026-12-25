@@ -64,7 +64,7 @@ def test_app_weather_tab(db_file):
     conn.close()
     at = AppTest.from_file(APP, default_timeout=30).run()
     assert not at.exception
-    at.radio[0].set_value(at.radio[0].options[2]).run()           # 🧥 Chladno
+    at.radio[0].set_value(at.radio[0].options[3]).run()           # 🧥 Chladno
     assert not at.exception
     assert len(at.dataframe) >= 1
     at.radio[0].set_value("🎚️ Vlastní rozsah").run()

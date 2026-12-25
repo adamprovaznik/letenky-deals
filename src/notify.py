@@ -90,7 +90,8 @@ def collect(conn, cfg, today, only_extreme=False):
 
 def best_deals(conn, cfg, today, hits):
     """🏆 N nejlepších 💎 dealů podle skóre (1 na destinaci) – v e-mailu vždy, i když už přišly.
-    Když mezi nimi není žádná teplá destinace (☀️ 20 °C+), přidá navíc nejlepší teplý deal.
+    Aspoň jeden musí být 🏖️ Horko (24 °C+): když mezi nimi není, poslední místo dostane nejlepší
+    horký deal. Když horký deal vůbec není, aspoň ☀️ teplý (18 °C+).
     Destinace, které jsou mezi hity, vynechá (hit je lepší)."""
     hit_places = [r["destination"] for r in hits]
     rows = [r for r in web_data.deal_rows(conn, cfg, today)      # už seřazené podle skóre, nejlepší první
@@ -104,12 +105,17 @@ def best_deals(conn, cfg, today, hits):
         used.append(r["destination"])
         if len(best) == cfg["email"]["best_count"]:
             break
-    # ☀️ žádná teplá mezi nimi? -> přidat nejlepší teplou (i 👍 slušnou, když 💎 teplá není)
-    if not any(temperature_group(r) == 0 for r in best):
-        for r in rows:
-            if temperature_group(r) == 0 and r["destination"] not in used:
-                best.append(r)
-                break
+    # 🏖️ aspoň jedno horko (skupina 0); když žádný horký deal není, aspoň ☀️ teplo (skupina 1).
+    # Bere i 👍 slušné dealy, když 💎 horký není.
+    for group in [0, 1]:
+        if any(temperature_group(r) <= group for r in best):
+            break                                    # už tam je -> nic neměnit
+        warm = [r for r in rows if temperature_group(r) == group and r["destination"] not in used]
+        if warm:
+            if len(best) == cfg["email"]["best_count"]:
+                best.pop()                           # uvolnit poslední místo
+            best.append(warm[0])
+            break
     for r in best:
         r["seen_before"] = not is_new(conn, deal_key(r), r["price"])   # 🔁 už v některém e-mailu byl
     return best
@@ -301,7 +307,7 @@ def build_html(hits, deals, notices, best=None):
         if not rows:
             continue
         parts.append(f'<h2 style="margin:28px 0 4px 0;border-bottom:2px solid #eee;">{title}</h2>')
-        for i in range(len(climate.CATEGORIES) + 1):     # Teplo, Příjemně, Chladno, neznámá
+        for i in range(len(climate.CATEGORIES) + 1):     # Horko, Teplo, Příjemně, Chladno, neznámá
             group = [r for r in rows if temperature_group(r) == i]
             if not group:
                 continue

@@ -14,7 +14,7 @@ Není to vyhledávač „odkud–kam–kdy“. Je to lovec dealů: *„v sobotu 
 | Záložka | Co ukazuje |
 |---|---|
 | 🔥 **Hity** | celé výlety **tam + zpět** výrazně pod obvyklou cenou, rovnou s odkazy na koupi |
-| 🌡️ **Teplo / zima** | nejlevnější deal do každé destinace podle teploty (teplo 20 °C+, příjemně, chladno), filtr „jen u moře“ |
+| 🌡️ **Teplo / zima** | nejlevnější deal do každé destinace podle teploty (🏖️ horko 24 °C+, ☀️ teplo 18–23, 🌤️ příjemně 10–17, 🧥 chladno), filtr „jen u moře“ |
 | ✈️ **Dealy** | všechny aktuální levné lety tam: 💎 fakt dobré, 👍 slušné slevy, 🚨 sleva 90 %+ |
 | 📈 **Graf ceny** | jak se vyvíjela cena letu a trasy |
 | ℹ️ **Stav** | kdy appka naposledy stahovala data |

@@ -147,11 +147,11 @@ def test_email_shows_temperature():
 def test_email_grouped_by_temperature_with_usual_price():
     conn = setup([google_deal(), google_deal(destination="AGP", destination_name="Málaga")])
     db.save_climate(conn, "BCN", {11: 17.4})   # Příjemně
-    db.save_climate(conn, "AGP", {11: 24.0})   # Teplo
+    db.save_climate(conn, "AGP", {11: 24.0})   # Horko
     hits, deals, notices = notify.collect(conn, CFG, TODAY)
     html_text = notify.build_html(hits, deals, notices)
-    # Teplo je v e-mailu před Příjemně a Málaga je ve skupině Teplo
-    assert html_text.index("☀️ Teplo") < html_text.index("Málaga") < html_text.index("🌤️ Příjemně")
+    # Horko je v e-mailu před Příjemně a Málaga je ve skupině Horko
+    assert html_text.index("🏖️ Horko") < html_text.index("Málaga") < html_text.index("🌤️ Příjemně")
     assert "obvykle <s>" in html_text and "−" in html_text   # obvyklá cena a sleva
 
 
@@ -198,12 +198,22 @@ def test_best_deals_skip_hit_destinations():
     assert hits and notify.best_deals(conn, CFG, TODAY, hits) == []   # BCN je hit -> ne 2×
 
 
-def test_best_deals_add_best_warm_one():
+def test_best_deals_always_one_hot():
+    conn = setup([google_deal(), google_deal(destination="AGP", destination_name="Málaga", price_czk=700),
+                  google_deal(destination="HRG", destination_name="Hurghada", price_czk=900)])
+    db.save_climate(conn, "BCN", {11: 15.0})
+    db.save_climate(conn, "AGP", {11: 20.0})                     # teplo
+    db.save_climate(conn, "HRG", {11: 27.0})                     # horko, ale nejhorší skóre
+    cfg = dict(CFG, email=dict(CFG["email"], best_count=2))
+    best = [r["destination"] for r in notify.best_deals(conn, cfg, TODAY, [])]
+    assert best == ["BCN", "HRG"]                                # poslední místo dostane horko
+    db.save_climate(conn, "BCN", {11: 25.0})                     # horko je už mezi nejlepšími
+    assert [r["destination"] for r in notify.best_deals(conn, cfg, TODAY, [])] == ["BCN", "AGP"]
+
+
+def test_best_deals_warm_when_no_hot():
     conn = setup([google_deal(), google_deal(destination="AGP", destination_name="Málaga", price_czk=900)])
     db.save_climate(conn, "BCN", {11: 15.0})
-    db.save_climate(conn, "AGP", {11: 22.0})                     # teplá, ale horší skóre
+    db.save_climate(conn, "AGP", {11: 20.0})                     # horko není -> aspoň teplo
     cfg = dict(CFG, email=dict(CFG["email"], best_count=1))
-    best = notify.best_deals(conn, cfg, TODAY, [])
-    assert [r["destination"] for r in best] == ["BCN", "AGP"]   # top 1 + nejlepší teplá
-    db.save_climate(conn, "BCN", {11: 25.0})                     # teď je teplá i ta nejlepší
-    assert [r["destination"] for r in notify.best_deals(conn, cfg, TODAY, [])] == ["BCN"]
+    assert [r["destination"] for r in notify.best_deals(conn, cfg, TODAY, [])] == ["AGP"]

@@ -29,9 +29,10 @@ MAX_ERRORS = 3  # po tolika chybách skončit (Open-Meteo nefunguje nebo nás om
 # kategorie pro web a e-mail: (název, od °C, do °C, ikona) – obě hranice včetně, celé stupně;
 # None = bez hranice. Teplota se vždy nejdřív zaokrouhlí, ať "20 °C" na webu = kategorie Teplo.
 CATEGORIES = [
-    ("Teplo", 20, None, "☀️"),
-    ("Příjemně", 8, 19, "🌤️"),
-    ("Chladno", None, 7, "🧥"),
+    ("Horko", 24, None, "🏖️"),     # pláž, koupání
+    ("Teplo", 18, 23, "☀️"),       # v tričku na slunci
+    ("Příjemně", 10, 17, "🌤️"),    # lehká bunda
+    ("Chladno", None, 9, "🧥"),     # zimní bunda
 ]
 
 

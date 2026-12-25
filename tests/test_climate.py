@@ -14,10 +14,12 @@ def test_monthly_averages():
 
 def test_icon_uses_rounded_temperature():
     assert climate.icon(None) == ""
-    assert climate.icon(19.6) == "☀️"      # zaokrouhleno 20 -> teplo
-    assert climate.icon(19.4) == "🌤️"      # 19 -> příjemně
-    assert climate.icon(8) == "🌤️"
-    assert climate.icon(7.4) == "🧥"        # 7 -> chladno
+    assert climate.icon(23.6) == "🏖️"      # zaokrouhleno 24 -> horko
+    assert climate.icon(23.4) == "☀️"      # 23 -> teplo
+    assert climate.icon(17.6) == "☀️"      # 18 -> teplo
+    assert climate.icon(17.4) == "🌤️"      # 17 -> příjemně
+    assert climate.icon(10) == "🌤️"
+    assert climate.icon(9.4) == "🧥"        # 9 -> chladno
     assert climate.icon(-12) == "🧥"        # mráz -> taky chladno
 
 
